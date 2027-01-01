@@ -1,0 +1,929 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1.08in,headheight=14pt,footskip=28pt]{geometry}
+\usepackage{amsmath,amssymb,amsthm,booktabs}
+\usepackage{microtype}
+\usepackage{xcolor}
+\definecolor{linkink}{RGB}{27,54,77}
+\usepackage[colorlinks=true,allcolors=linkink,bookmarksnumbered=true]{hyperref}
+\hypersetup{
+  pdftitle={Three-Server Homomorphic Secret Sharing of Bitwise AND above Rate 1/3 with Zero Error},
+  pdfauthor={Qian Peng and Peiwei Wu},
+  pdfsubject={Fixed-length download for two independently shared binary vectors},
+  pdfkeywords={homomorphic secret sharing, bitwise AND, zero error, download rate}
+}
+\urlstyle{same}
+\setlength{\emergencystretch}{1em}
+\setlength{\parindent}{1.35em}
+\setlength{\abovedisplayskip}{8pt plus 2pt minus 2pt}
+\setlength{\belowdisplayskip}{8pt plus 2pt minus 2pt}
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+\raggedbottom
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newcommand{\F}{\mathbb F_2}
+\newcommand{\V}{V_\ell}
+\newcommand{\ones}{\mathbf 1}
+\newcommand{\E}{\mathbb E}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\Aut}{\operatorname{Aut}}
+\newcommand{\bits}{\{0,1\}}
+\newcommand{\ceil}[1]{\left\lceil #1\right\rceil}
+\newcommand{\Dl}{D_{\mathrm{bin}}}
+\newcommand{\AND}{\mathbin{\wedge}}
+
+\title{\LARGE\bfseries\boldmath Three-Server Homomorphic Secret Sharing\\[2pt]
+of Bitwise AND above Rate \(1/3\) with Zero Error}
+\author{Qian Peng\thanks{Corresponding author. \href{mailto:qianpeng@student.unimelb.edu.au}{qianpeng@student.unimelb.edu.au}.}
+\and Peiwei Wu}
+\date{2027-01-01}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We construct a nonlinear, perfectly \(1\)-private three-server homomorphic
+secret sharing scheme that computes six bitwise ANDs with zero error
+and a fixed download of 17 bits, giving rate \(6/17>1/3\) and asymptotic rate
+\(2/(4+\log_2 3)\approx 0.3581\).
+Two clients share length-\(\ell\) vectors independently. Each encodes
+coordinates in pairs, so the construction does not cover the model of
+\(2\ell\) independent single-bit encoders. On each pair, we add two
+corrections to one server's reply, one per client's mask. The corrected
+bits cannot both be one. The other two servers cancel the corrections
+using shares supplied by the respective clients. Three such ternary
+replies fit in five bits, and the other servers send six bits each.
+The decoder unpacks the digits and adds the three words over the
+binary field. We prove two finite lower bounds by coupling input
+sharings and exhaustively checking the resulting constraints on reply
+tables. Five bits cannot suffice for two ANDs even with arbitrary nonlinear
+decoding. Eight bits cannot suffice for three ANDs if the decoder multiplies
+three locally mapped replies in any group of order eight and relabels the
+product. Our bounds leave two eight-bit splits unresolved for three
+ANDs with unrestricted decoding.
+\end{abstract}
+
+\section{Introduction}
+
+Suppose two clients hold binary vectors \(x\) and \(y\) of length \(\ell\).
+They want three servers to compute \(x\AND y\) without any one server
+learning either input. The quantity of interest is the number of output
+bits recovered per bit downloaded from the servers. Sending one bit
+from each server for each AND gives rate \(1/3\). Can one save even a
+single bit while decoding correctly on every execution?
+
+A saving can be invisible on one block. For two ANDs, a server that
+uses only three of its four possible replies still needs two bits.
+On three blocks, however, \(3^3=27\) possible strings fit in five bits.
+The problem is to remove one reply on \emph{every} block using only
+local computation, while preserving privacy and exact reconstruction.
+We do this by arranging that the two bits of one reply contain
+complementary factors. The corrections that create those factors
+separate by client.
+
+\paragraph{Relation to prior work.}
+Fosli, Ishai, Kolobov and Wootters~\cite{FIKW} give a three-server
+homomorphic secret sharing (HSS) scheme for AND of rate about \(0.376\)
+with exponentially small error. Section~1.1.3 of their full paper asks
+whether one can improve on \(1/3\) with zero error.
+
+Blackwell and Wootters~\cite{BW} characterize optimal-rate linear HSS
+for polynomial evaluation. The linear rate \(1-dt/k\) for degree \(d\),
+privacy threshold \(t\) and \(k\) servers specializes to \(1/3\) at
+\((d,t,k)=(2,1,3)\). We prove the affine decoding bound directly for
+our two-vector model in Proposition~\ref{prop:affine}. This makes the
+comparison independent of assumptions on the linearity of input sharing.
+
+\paragraph{Where the clients enter.}
+Our construction uses the two-client vector formulation of HSS.
+A single client holding both vectors can run the two encoders with
+independent coins. The distinction from \(2\ell\) separate single-bit
+encoders matters even though the target is coordinatewise. Each client
+computes a product of mask bits from two coordinates of its own vector
+and distributes shares of that product. We make no claim of a rate
+above \(1/3\) when the \(2\ell\) input bits must be shared independently.
+All lower bounds below assume the two vector encoders are independent.
+They need not apply to an unrestricted single client that can jointly
+encode \(x\) and \(y\).
+
+\subsection{Model and results}
+
+Write \(\V=\F^\ell\), and let \(\ones\) be its all-ones vector. The
+clients independently sample
+\[
+ (X_1,X_2,X_3)=\mathsf{Share}_X(x;R_X),\qquad
+ (Y_1,Y_2,Y_3)=\mathsf{Share}_Y(y;R_Y)
+\]
+using independent private random tapes. There is no shared setup. Server
+\(i\) sees \(S_i=(X_i,Y_i)\) and sends \(M_i=E_i(S_i)\in\bits^{d_i}\)
+without communicating with the others. Independent local coins, if
+needed, can be supplied in that server's input share. No bound is
+imposed on the sizes of the input shares.
+
+Perfect \(1\)-privacy means that for each \(i\) the law of \(S_i\) is
+the same for every \(x,y\). This includes privacy of its deterministic
+reply. Zero error means that a public decoder \(D\), given only the
+three replies, satisfies
+\[
+ D(M_1,M_2,M_3)=x\AND y
+\]
+for every input and every supported choice of coins. The download is
+\(d_1+d_2+d_3\) fixed binary bits, including any padding. The rate is
+\(\ell/(d_1+d_2+d_3)\). We count neither the upload nor the local
+computation in this ratio.
+
+\begin{theorem}[Fixed-length construction]\label{thm:main}
+For every \(\ell=2m+r\ge 1\), with \(r\in\{0,1\}\), two independent
+vector encoders suffice for perfectly \(1\)-private, zero-error
+three-server HSS of bitwise AND with download
+\begin{equation}\label{eq:download}
+ \Dl(\ell)=4m+\ceil{m\log_2 3}+3r .
+\end{equation}
+The joint law of the three replies depends only on \(x\AND y\).
+At \(\ell=6\) the reply lengths are \((5,6,6)\). The rates satisfy
+\[
+ \frac{6}{17}-\frac13=\frac1{51},\qquad
+ \lim_{\ell\to\infty}\frac{\ell}{\Dl(\ell)}
+   =\frac{2}{4+\log_2 3}>\frac13 .
+\]
+\end{theorem}
+
+The construction and its proof are elementary. The next theorem uses
+finite searches for the converse statements. A \emph{group decoder}
+maps each reply separately into a group, takes the ordered product,
+and applies an arbitrary function to the product. The local maps may
+be nonlinear and many-to-one.
+
+\begin{theorem}[Small downloads]\label{thm:finite}
+With two independent vector encoders, the minimum download for one
+AND is three bits and for two ANDs is six bits, allowing arbitrary
+decoders. For three ANDs the minimum is nine bits among group decoders
+over groups of order eight. With arbitrary decoding, the only eight-bit
+splits left by our bounds, up to server order, are \((3,3,2)\) and
+\((4,2,2)\).
+\end{theorem}
+
+At length three, nine bits are attained by ordinary XOR reconstruction.
+At length six, Theorem~\ref{thm:main} is an achievability result. We do
+not know whether 17 bits are necessary.
+
+\section{A three-symbol reply for two ANDs}\label{sec:block}
+
+Within this section write \(uv\) for the componentwise product
+\(u\AND v\) and \(\oplus\) for binary vector addition. Identify a word
+\((u_0,u_1)\) with the integer \(u_0+2u_1\) when displaying or packing
+it. All products of words before packing are componentwise.
+
+\subsection{Forcing one coordinate to vanish}
+
+Start with the product \(ac\) of two independent two-bit masks. We
+want its low bit to vanish when \(c_0=a_1\), and its high bit to vanish
+when \(c_0\ne a_1\). Replacing the factor \(c_0\) in \(a_0c_0\) by
+\(c_0\oplus a_1\) costs the first client just \(a_0a_1\). The analogous
+change to \(a_1c_1\) costs the second client \(c_1(1\oplus c_0)\).
+Thus set
+\[
+ F(a)=(a_0a_1,0),\qquad G(c)=(0,c_1(1\oplus c_0)).
+\]
+Writing \(t=c_0\oplus a_1\) gives
+\begin{equation}\label{eq:trit}
+ T(a,c)=ac\oplus F(a)\oplus G(c)
+       =\bigl(a_0t,\ c_1(1\oplus t)\bigr).
+\end{equation}
+The two coordinates cannot both equal one. The table also shows that
+each of the other three words occurs.
+\[
+\begin{array}{c@{\quad}rrrr}
+\toprule
+ a\backslash c&0&1&2&3\\
+\midrule
+ 0&0&0&2&0\\
+ 1&0&1&2&1\\
+ 2&0&0&0&2\\
+ 3&1&0&1&2\\
+\bottomrule
+\end{array}
+\]
+Each correction depends on one mask alone. This is what lets the two
+clients arrange its cancellation at the other servers.
+
+\subsection{Sharing and local evaluation}
+
+The first client draws independent uniform words \(a,u\in V_2\) and
+a uniform \(h\in\{0,1\}\), supported on the low bit. The second draws
+independent uniform \(c,v\in V_2\) and a uniform \(k\in\{0,2\}\),
+supported on the high bit. Put \(b=x\oplus a\) and \(d=y\oplus c\).
+The clients distribute the following shares.
+\[
+\begin{array}{c@{\qquad}ll}
+\toprule
+ i & X_i & Y_i\\
+\midrule
+ 1 & a & c\\
+ 2 & (b,u,h) & (d,v,k)\\
+ 3 & (b,u\oplus a,h\oplus F(a)) &
+     (d,v\oplus c,k\oplus G(c))\\
+\bottomrule
+\end{array}
+\]
+The input shares also allow ordinary reconstruction of each vector
+by adding its mask to its masked value.
+
+\paragraph{Privacy.}
+Server 1 receives independent uniform words. For fixed \(x\), the map
+from \((a,u,h)\) to \(X_2\) is a bijection. The map to \(X_3\) is also
+a bijection onto the same set. Given \(b\) and \(x\), recover \(a\),
+then undo the two shifts, using that \(F(a)\) is supported on the low
+bit. The same argument uses the high bit for \(G(c)\). Independence
+of the two clients now gives the required joint law at each server.
+
+\paragraph{Replies.}
+In server order, the three unpacked replies are
+\begin{align*}
+ A &= T(a,c),\\
+ B &= bd\oplus ud\oplus vb\oplus h\oplus k,\\
+ C &= (u\oplus a)d\oplus(v\oplus c)b
+           \oplus(h\oplus F(a))\oplus(k\oplus G(c)).
+\end{align*}
+Server 3 uses the parenthesized quantities as received. Adding the
+last two replies cancels \(ud,vb,h,k\) and leaves
+\(bd\oplus ad\oplus cb\oplus F(a)\oplus G(c)\). Hence
+\begin{equation}\label{eq:correct}
+ A\oplus B\oplus C
+ = ac\oplus bd\oplus ad\oplus cb
+ = (a\oplus b)(c\oplus d)=xy
+\end{equation}
+for every choice of the masks.
+
+\paragraph{What the decoder sees.}
+For any fixed inputs, \(A\) has probabilities \(1/2,1/4,1/4\) on
+\(0,1,2\). Conditional on \(a,c,u,v\), the sum \(h\oplus k\) is
+uniform on \(V_2\). Thus \(B\) is uniform and independent of \(A\).
+Given just the output \(z\), one can sample \(A,B\) by these rules
+and set \(C=z\oplus A\oplus B\). This reproduces the full reply law.
+
+\subsection{Packing and the last coordinate}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+Run the two-coordinate construction on \(m\) disjoint blocks with
+independent tapes. Server 1 writes the integer
+\[
+             A_*=\sum_{j=0}^{m-1}3^j A_j
+\]
+in \(\ceil{m\log_2 3}\) bits with leading zeros. Servers 2 and 3
+concatenate their respective two-bit words in the same block order.
+The decoder recovers the \(A_j\) by successive divisions by three,
+represents each digit as a two-bit word, and uses~\eqref{eq:correct}.
+Codes at least \(3^m\) never occur and can be decoded arbitrarily.
+
+If \(r=1\), use the same formulas in dimension one with
+\(F=G=h=k=0\) and fresh independent bits \(a,u,c,v\). Each server
+appends one bit. Privacy and~\eqref{eq:correct} still hold. To check
+the joint reply law, observe that \(A=ac\) is one with probability
+\(1/4\). On the event \(b=d=0\), of probability \(1/4\), one has
+\(A=xy\) and \(B=0\). For every other pair \(b,d\), at least one of
+\(u,v\) enters \(B\) with coefficient one, so \(B\) is conditionally
+uniform. Thus the law of \((A,B)\), and hence of \((A,B,C)\), is
+determined by \(xy\).
+
+Independence across blocks preserves both privacy properties. Packing
+is deterministic, so it preserves them too. The lengths are
+\((\ceil{m\log_2 3}+r,2m+r,2m+r)\), giving~\eqref{eq:download}.
+At \(m=3,r=0\) the first length is five since \(16<27\le32\).
+Dividing~\eqref{eq:download} by \(\ell\) and taking reciprocals gives
+the limit. Its strict advantage follows from \(3<4\).
+\end{proof}
+
+The protocol uses \(5m+2r\) random bits and \(12m+5r\) upload bits
+per client. The upload count uses one bit for each low- or high-bit
+share of a correction. Ordinary radix conversion takes \(O(\ell^2)\)
+bit operations by repeated multiplication or division by three.
+The remaining operations take linear time.
+
+\paragraph{Where nonlinearity matters.}
+For six ANDs, hold both six-bit helper replies at zero. The codes
+\(0,1,2,3\) of server 1 unpack to the integers \(0,1,2,4\),
+respectively, with the first block in the low bits. All four triples
+are attainable. Take \(x=\ones\), set \(y\) to the unpacked word, and
+use the positive probability of the prescribed digits and \(B=0\) on
+every block. The four input strings have XOR zero, while their outputs
+have nonzero XOR. No affine map agrees with the decoder even on the
+supported triples.
+
+\section{Lower bounds from separate encoding}\label{sec:lower}
+
+The lower bounds use the fact that each client's shares can be
+resampled without consulting the other client. We first give a coupling
+that exposes this structure, then compare it with bounds that use only
+the entropies of the replies. All entropies are in bits.
+
+\subsection{Fixing shares across many inputs}
+
+\begin{lemma}[Coupled tables]\label{lem:table}
+Name the servers \(A,B,C\) in any order. One can couple executions at
+all pairs \(x,y\in\V\) so that the replies have the form
+\[
+              a(x),\qquad b(y),\qquad c(x,y).
+\]
+Every entry has the original execution law at its input pair, and
+\(D(a(x),b(y),c(x,y))=x\AND y\) simultaneously at all entries.
+The laws of \(a(x)\) are identical over \(x\), and those of \(b(y)\)
+are identical over \(y\). The entire row \((c(x,y))_{y\in\V}\) has
+the same distribution for each \(x\). The analogous assertion holds
+for columns.
+\end{lemma}
+
+\begin{proof}
+Sample \(X_B\) from its common marginal law. For each \(x\), complete
+it to a sharing of \(x\) using the conditional law given \(X_B\).
+Independently, sample \(Y_A\) once and complete it for each \(y\) in
+the same way. Use all pairs of these completions. Server \(A\) sees
+\((X_A(x),Y_A)\) and server \(B\) sees \((X_B,Y_B(y))\). Independence
+of the two families gives the correct law at every entry. There are
+finitely many entries, so correctness holds simultaneously with
+probability one.
+
+The marginal assertions for \(a,b\) follow from privacy. A row of
+\(c\) is computed from \(X_C(x)\) and the independent family
+\((Y_C(y))_y\). The law of \(X_C(x)\) is independent of \(x\), which
+proves the row assertion. Interchanging clients proves the column
+assertion.
+\end{proof}
+
+\begin{proposition}[Affine decoding]\label{prop:affine}
+If the binary decoder is affine over \(\F\), every server must send at
+least \(\ell\) bits. This remains true if a fixed permutation of the
+output words is applied after the affine map.
+\end{proposition}
+
+\begin{proof}
+Write \(P\) for the inverse output permutation, possibly the identity.
+Apply Lemma~\ref{lem:table} with any chosen server in position \(C\).
+In one coupled table we have
+\[
+ P(x\AND y)=L_Aa(x)\oplus L_Bb(y)\oplus L_Cc(x,y)\oplus w
+\]
+for binary linear maps \(L_i\) and a constant \(w\). Add the equations
+at \((x,y),(x,0),(0,y),(0,0)\). The first two servers disappear,
+leaving \(P(x\AND y)\oplus P(0)\) in the image of \(L_C\). Taking
+\(x=\ones\) gives every vector, so \(L_C\) has rank \(\ell\).
+\end{proof}
+
+\subsection{The entropy bound and its limits}
+
+Take \(x=\ones\), let \(y\) be uniform, and put \(Z=x\AND y\).
+For any ordering \(i,j,k\), privacy and correctness give
+\begin{equation}\label{eq:cut}
+ \ell=H(Z\mid M_i)\le H(M_j,M_k\mid M_i)
+                  \le H(M_j)+H(M_k)\le d_j+d_k .
+\end{equation}
+Indeed, \(M_j,M_k\) determine \(Z\) once \(M_i\) is known. The same
+reasoning gives \(H(M_j,M_k\mid S_i)\ge\ell\), since \(S_i\)
+determines \(M_i\).
+
+One cannot assign this conditional lower bound to a single reply.
+In the six-coordinate construction, each ternary digit has entropy
+\(3/2\) and each helper word is uniform. The single-reply laws are
+input-independent, so for every input distribution,
+\[
+ H(M_1\mid S_2)\le H(M_1)=9/2<6,\qquad
+ \sum_{i=1}^3 H(M_i)=9/2+6+6=33/2<18 .
+\]
+In particular, the inequality \(\sum_i H(M_i)\ge 3\ell\) fails even
+with perfect privacy and zero error.
+
+\begin{proposition}[Four-variable Shannon relaxation]\label{prop:lp}
+Consider the normalized, monotone, submodular set functions on
+\(\{Z,M_1,M_2,M_3\}\), written in entropy notation, subject to
+\[
+ H(Z)=\ell,\quad H(Z,M_i)=\ell+H(M_i),\quad
+ H(Z,M_1,M_2,M_3)=H(M_1,M_2,M_3).
+\]
+The minimum of \(\sum_i H(M_i)\) is \(3\ell/2\).
+With additional nonnegative caps \(H(M_i)\le d_i\), feasibility is
+equivalent to the three pair inequalities \(d_j+d_k\ge\ell\).
+\end{proposition}
+
+\begin{proof}
+Summing~\eqref{eq:cut} gives the lower bound. For equality use the
+binary linear rank function of three independent symbols \(U,V,W\)
+as replies and \((U\oplus V,U\oplus W)\) as output, multiplied by
+\(\ell/2\). In this rank function any one reply is independent of the
+output.
+
+For caps \(a\le b\le c\), give that same rank function weight
+\(t=\min(a,\ell/2)\). Add with weight \(\ell-2t\) the rank function
+in which the smallest reply is constant, the other two are independent
+bits and their XOR is the output. The resulting output rank is
+\(\ell\), and the reply ranks \(t,\ell-t,\ell-t\) fit because
+\(a+b\ge\ell\) and \(b\ge\ell/2\). Nonnegative combinations preserve
+the required inequalities.
+\end{proof}
+
+These rank functions establish feasibility of the relaxation only.
+They do not supply two separate encoders for AND.
+
+\subsection{Counting outputs with a fixed first reply}
+
+At \(x=\ones\) the output distinguishes all \(y\)'s. For a smaller
+\(x=z\) it is constant on the set
+\(F_z=\{y\in\V:y\AND z=z\}\). We count the decoder cells needed to
+satisfy these two facts under one coupling.
+
+\begin{lemma}[Projection bound]\label{lem:projection}
+If the reply alphabets of servers \(B,C\) have sizes at most \(b,c\),
+respectively, then
+\begin{equation}\label{eq:projection}
+ bc\ \ge\ \min_{\pi}\ \sum_{U\in\pi}|\downarrow U|,\qquad
+ \downarrow U=\{z\in\V: F_z\cap U\ne\varnothing\},
+\end{equation}
+where \(\pi\) ranges over partitions of \(\V\) into at most \(b\)
+classes, each of size at most \(c\).
+\end{lemma}
+
+\begin{proof}
+Hold \(Y_A\) fixed across all \(y\) as in Lemma~\ref{lem:table}.
+For a given \(x\), independently draw one full sharing of \(x\).
+The replies become a constant \(\alpha\) and two maps \(p(y),q(y)\).
+The law of \(\alpha\) and the law of the whole map \(p\) are separately
+independent of \(x\). For \(p\) this follows because it uses only
+\(X_B\) and the independent family \((Y_B(y))_y\).
+
+At \(x=\ones\), correctness makes \(y\mapsto(p(y),q(y))\) injective,
+so every fiber of \(p\) has size at most \(c\). This property transfers
+to every \(x\) by the common law of \(p\). Let \(N_z(\alpha)\) count
+pairs \((v,w)\) for which \(D(\alpha,v,w)=z\). At \(x=z\) we have
+\(N_z(\alpha)\ge |p(F_z)|\). Taking expectations for each \(z\) at
+that input and using the two common marginal laws gives
+\[
+ bc\ \ge\ \sum_z \E N_z(\alpha)
+     \ \ge\ \E\sum_z |p(F_z)|
+     \ =\ \E\sum_{U\in\pi(p)}|\downarrow U|,
+\]
+where \(\pi(p)\) is the fiber partition. This proves the bound without
+assuming a common joint law for \((\alpha,p)\).
+\end{proof}
+
+The cases \(c=1,2\) suffice for every exclusion we need from this
+lemma. A singleton \(y\) contributes \(2^{|y|}\), where \(|y|\) is
+its Hamming weight, and these contributions sum to \(3^\ell\).
+For distinct \(u,v\), put \(L_y=\downarrow\{y\}\). If one word is
+coordinatewise below the other, the smaller set has at most half
+the size of the larger. Otherwise the intersection has at most half
+the size of each set. In either case
+\[
+ |L_u\cup L_v|\ \ge\ \tfrac23\bigl(|L_u|+|L_v|\bigr).
+\]
+For \(c=2\) this gives \(2\cdot3^{\ell-1}\), attained by pairing
+words that differ in one fixed coordinate whenever \(b\ge2^{\ell-1}\).
+
+\begin{center}
+\small
+\begin{tabular}{@{}clll@{}}
+\toprule
+\(\ell\) & Excluded splits & \((b,c)\), in order & Required cells\\
+\midrule
+1 & \((1,1,0)\) & \((2,1)\) & \(3\)\\
+2 & \((3,2,0)\) & \((4,1)\) & \(9\)\\
+2 & \((3,1,1)\) & \((2,2)\) & \(6\)\\
+3 & \((4,4,0), (5,3,0)\) & \((16,1),(8,1)\) & \(27\)\\
+3 & \((4,3,1), (5,2,1)\) & \((8,2),(4,2)\) & \(18\)\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+A shorter download can be padded to the budget under test. Sort the
+three lengths in decreasing order, impose~\eqref{eq:cut}, and take
+\(b,c\) to be the alphabet caps of the two shorter replies. In every
+row of the table \(bc\) falls below the required number of cells.
+At budgets \(2,5,8\), respectively, this leaves no split for one AND,
+only \((2,2,1)\) for two ANDs, and \((3,3,2),(4,2,2)\) for three ANDs.
+The latter two pass~\eqref{eq:projection} in every server order.
+Indeed, \(b,c\ge4\), and partitioning by one coordinate gives two
+classes of size four whose down-sets have sizes four and eight.
+
+\section{Five bits cannot compute two ANDs}\label{sec:five}
+
+The split \((2,2,1)\) leaves room for two output labels at each pair
+of long replies. The main difficulty is that the binary reply must
+distinguish those labels \emph{consistently} across all realizations of
+the coupled table. We describe the finite reduction and the exhaustive
+test. No enumeration of input shares or of their probabilities is needed.
+
+\subsection{Necessary conditions on a support}
+
+Identify \(V_2\) with \(V=\{0,1,2,3\}\) as in Section~\ref{sec:block}.
+We can assume each two-bit reply uses all four symbols. If a symbol is
+unused, split a used symbol into copies by an independent local coin,
+and let the decoder identify the copies. This changes neither the
+lengths nor correctness. By privacy every symbol then has positive
+probability at every input.
+
+Apply Lemma~\ref{lem:table} with \(A,B\) the four-valued servers. A
+realization gives maps \(a,b:V\to V\) and a binary table \(c\). Define
+\[
+ L(a,b)=\{(a(x),b(y),x\AND y):x,y\in V\},\qquad
+ U=\bigcup_{(a,b)\in\mathcal R}L(a,b),
+\]
+where \(\mathcal R\) is the support of the random pair \((a,b)\).
+A \emph{cell} \((i,j)\) is a pair of long replies. Each triple
+\((i,j,z)\in U\) requires output label \(z\) at that cell. A cell
+can have at most two labels because \(c\) is binary. Call a cell
+with two labels \emph{double}. Its two labels force opposite bits,
+with the assignment fixed by the decoder.
+
+At \(y=3\) the four outputs are all distinct. Thus a fiber of \(a\)
+has size at most two, since \(b(3)\) is fixed within the table.
+Likewise \(x=3\) bounds the fibers of \(b\). There are 204 maps
+satisfying this fiber bound. Of the ordered pairs of these maps,
+\(27{,}360\) pass the two-label condition on their own \(L(a,b)\).
+We call these pairs candidates. For each \(x,s\in V\) the event
+\(a(x)=s\) must have a witness in \(\mathcal R\), and likewise for
+\(b(y)=s\). These are 32 required events.
+
+\subsection{Enumerating unions of labels}
+
+The search maintains a partial union \(u\subseteq U\) and an upper bound
+\(R\supseteq\mathcal R\) on the support. Write \(L(p)=L(a,b)\) for a
+candidate \(p=(a,b)\). A candidate is \emph{compatible} with \(u\)
+if \(u\cup L(p)\) has at most two labels per cell. The following
+reductions preserve at least one branch for every possible protocol.
+
+\paragraph{Symmetries.}
+We can rename the two long reply alphabets separately, exchange the
+two bit coordinates of both inputs and the output, or transpose the
+table while exchanging the clients and servers \(A,B\). Rename each
+map's symbols in order of first occurrence, starting at zero. Let
+\(\kappa(p)\) be the pair consisting of \(-|L(p)|\) and the least
+normalized map pair under the coordinate exchange and transposition,
+using lexicographic order. There are 20 distinct keys. Guess the least
+key in the true support. A single global symmetry sends a witness
+for that key to its normalized representative. Start \(u\) with the
+representative's labels and retain all compatible candidates with
+key at least the guessed key. Only the chosen witness is normalized
+inside a branch. Other candidates keep their original symbol names.
+
+\paragraph{Covering the required events.}
+For a fixed starting case, recompute \(R\) as all retained candidates
+compatible with \(u\). Reject if any required event lacks a witness
+in \(R\). If some event has no witness with \(L(p)\subseteq u\),
+choose such an event with the fewest compatible witnesses. Recurse
+on \(u\cup L(p)\) for each of them. Every genuine support includes
+a witness for the chosen event, so some branch still has
+\(u\subseteq U\). Each step adds a label.
+
+\paragraph{Deciding the remaining labels.}
+Once all events have witnesses inside \(u\), keep \(R\) explicitly.
+Reject if any required event or label of \(u\) has no witness in \(R\).
+For a label \(\lambda\) outside \(u\) that occurs in \(R\), branch
+on whether \(\lambda\in U\). If absent, delete from \(R\) all pairs
+using it. If present, add it to \(u\) and discard incompatible pairs.
+At a leaf all \(L(p)\), \(p\in R\), are contained in \(u\), so any
+true union on that branch equals \(u\). The first recursion caches
+\(u\), the second caches \((u,R)\), separately for each starting case.
+The tests below can reject a branch before its descendants are visited.
+
+\subsection{Separating inequalities}
+
+For distinct \(i,j\in V\) and \(t\in V\) with \(i\AND t=j\AND t\),
+let \(E\) denote the event \(a(i)=a(j)\). Let \(J\) indicate that
+the cell \((a(i),b(t))\) is already double in \(u\). Write
+\(W_y=\ind_{\{c(i,y)\ne c(j,y)\}}\). At column 3, on \(E\) the two
+outputs are different at the same cell, hence \(W_3\ge\ind_E\).
+At column \(t\), on \(E\cap\{J=1\}\) the outputs agree at a double
+cell, hence \(W_t\le1-\ind_E J\). Since the full columns have the same
+law, \(\E W_3=\E W_t\). Consequently
+\begin{equation}\label{eq:separate}
+             \E\bigl[\ind_E(1+J)-1\bigr]\le0 .
+\end{equation}
+The transposed inequalities hold as well. For example, \(i=0,j=1\)
+allows \(t=2\). At column 3 the two rows must separate when their
+long replies agree, whereas at column 2 the required output in both
+rows is zero.
+
+For each candidate \(p\in R\), form a vector \(v_p\) of the expressions
+inside~\eqref{eq:separate} and their transposes, followed by the balance
+terms
+\[
+ \ind_{\{a(i)=s\}}-\ind_{\{a(0)=s\}},\qquad
+ \ind_{\{b(i)=s\}}-\ind_{\{b(0)=s\}}\qquad(i\ne0,\ s\in V).
+\]
+The balance terms have mean zero. An integer vector \(w\) with
+nonnegative coordinates on the inequalities and \(w\cdot v_p>0\)
+for every \(p\in R\) rules out a distribution supported in \(R\).
+Indeed, the expected dot product would have to be both positive
+and nonpositive.
+
+The verifier starts \(w\) at zero. When a dot product is nonpositive
+it adds \(v_p\) to \(w\) and clips the inequality weights below at
+zero. It tries eight passes at a refinement state and up to 150 more
+at a leaf. A rejection requires a fresh check of all signs and every
+strict dot product with integer arithmetic. Failure to find weights
+leaves the branch for the other tests.
+
+\subsection{Testing assignments of the binary reply}
+
+At a leaf with \(d\) double cells, assign the two bit values to the
+two labels in each such cell. Simultaneously flipping the bit at all
+cells has no effect, so \(2^{\max(d-1,0)}\) assignments suffice.
+Allow either bit at a single-label cell. This relaxation can only add
+possibilities.
+
+For each fixed assignment and candidate, list the allowed four-bit
+words at each of the four row indices and four column indices. Each
+list initially imposes just the bit choices at its four entries.
+Repeat the following deletions.
+\begin{enumerate}
+\item For each row index take the union of its lists over the remaining
+candidates. Intersect the four unions and remove all words outside
+the intersection from every row list. Do the same for columns.
+\item Delete a candidate if any list becomes empty. Discard the
+assignment if some required event or label has lost every witness.
+\end{enumerate}
+A row word occurring with positive probability at one index must occur
+with positive probability at every index by Lemma~\ref{lem:table}.
+The same holds for columns. Induction therefore preserves every
+supported realization for the genuine assignment. All sets are finite,
+so the deletions stabilize. A surviving candidate would only satisfy
+necessary conditions.
+
+The implementation stores a label \((i,j,z)\) at bit \(16i+4j+z\)
+of a 64-bit mask. It tests assignments in parallel using one bit per
+assignment in an integer. The complete enumeration gives
+\[
+\begin{array}{@{}lr@{}}
+\toprule
+\text{Starting keys} & 20\\
+\text{States in the event recursion} & 99{,}895\\
+\text{States in the label recursion} & 5{,}181\\
+\text{Leaves requiring the bit assignment test} & 67\\
+\text{Leaves with a surviving assignment} & 0\\
+\bottomrule
+\end{array}
+\]
+Every genuine support would have survived on some branch. This
+excludes \((2,2,1)\) and completes the unrestricted five-bit lower
+bound.
+
+\section{Restrictions on group decoders}\label{sec:groups}
+
+An arbitrary decoder can choose an unrelated output table at each
+value of the shortest reply. A group decoder ties those tables together
+by translations. We first exploit this constraint for XOR, where we can
+determine the smallest alphabet of a single server. We then treat the
+other four groups of order eight.
+
+\subsection{XOR after local maps}
+
+Suppose that for a permutation \(P\) of \(\V\) and arbitrary functions
+\(g_i\) of the individual replies,
+\begin{equation}\label{eq:xor}
+ P(x\AND y)=g_1(M_1)\oplus g_2(M_2)\oplus g_3(M_3).
+\end{equation}
+The functions \(g_i\) may, for instance, unpack strings of ternary
+digits. Fix a server and let \(S\) be the set of its used mapped
+values. Our aim is to minimize \(|S|\) for this one server, leaving
+the other two alphabets unrestricted.
+
+\begin{proposition}\label{prop:xor}
+In~\eqref{eq:xor}, the minimum possible size of \(S\) for
+\(\ell=1,2,3\) is \(2,3,6\), respectively.
+\end{proposition}
+
+\begin{proof}
+Translate \(P\) and one of the other factors to arrange \(P(0)=0\).
+Use the chosen server as \(C\) in Lemma~\ref{lem:table}. In a coupled
+table its mapped value \(T(x,y)\) satisfies
+\[
+          P(x\AND y)=A(x)\oplus B(y)\oplus T(x,y).
+\]
+For \(s=T(0,0)\), put \(f(x)=A(x)\oplus A(0)\) and
+\(g(y)=B(y)\oplus B(0)\). Then
+\begin{equation}\label{eq:palette}
+ P(x\AND y)\oplus f(x)\oplus g(y)\in S\oplus s,\qquad
+ f(0)=g(0)=0 .
+\end{equation}
+Privacy makes every \(s\in S\) possible at \((0,0)\). Thus the same
+\(P,S\) must pass~\eqref{eq:palette} for every \(s\), allowing different
+offsets \(f,g\) each time.
+
+Here is the exact finite test. Translate \(S\) so that \(0\in S\),
+which leaves the family of translated sets unchanged. Apply a common
+invertible binary linear map to all values. Scanning \(P(1),P(2),\ldots\)
+in order, we may send the first image outside the span of the earlier
+ones to the next standard basis vector. This specifies a change of
+basis and leaves \(1,1,30\) normalized permutations at the three lengths.
+
+For a fixed permutation and translated set \(K=S\oplus s\), row zero
+and column zero force all offsets to lie in \(K\). Initialize a domain
+\(D_y=K\) for each \(g(y)\), \(y\ne0\). On choosing \(f(x)=r\in K\)
+for the next nonzero row, replace each domain by
+\[
+          D_y\ \cap\ \bigl(K\oplus P(x\AND y)\oplus r\bigr).
+\]
+Backtrack if any domain is empty. Once all rows are set, any one
+element of each remaining domain works, since columns are independent
+conditional on the row choices. This proves exactness of the test for
+the necessary condition.
+
+Enumerating sets in increasing size gives the first passing
+cardinalities in the following table. The last column counts distinct
+tests of a permutation and translated set through the first success.
+\[
+\begin{array}{crrr}
+\toprule
+ \ell&\text{Permutations}&\text{First size}&\text{Domain tests}\\
+\midrule
+ 1&1&2&2\\
+ 2&1&3&7\\
+ 3&30&6&2{,}973\\
+\bottomrule
+\end{array}
+\]
+Attainability follows independently from the one-bit block, the
+two-bit block, and their product, assigning the designated server
+the first reply in each block. These use \(2,3\), and \(2\cdot3\)
+mapped values, respectively.
+\end{proof}
+
+In particular, each server needs at least three whole bits at length
+three in this class. The statement concerns individual alphabets, so
+it does not assert that all three servers can simultaneously attain
+the smallest cardinality.
+
+\subsection{All groups of order eight}
+
+Let \(G\) have order eight and identity \(e\). The output map from
+\(G\) to \(V_3\) must be surjective, since \(\ones\AND y=y\).
+It is therefore bijective. Denote its inverse by \(P\). A total of
+eight bits leaves one server with at most two bits, so the set \(S\)
+of its used group elements satisfies \(|S|\le4\).
+
+Use Lemma~\ref{lem:table} to make the other two factors functions
+of \(x\) alone and \(y\) alone, respectively. Write \(z=x\AND y\),
+let \(T(x,y)\) be the short factor, and set
+\[
+ s=T(0,0),\qquad K_s=Ss^{-1},\qquad
+ R_x=T(x,0)s^{-1},\qquad C_y=T(0,y)s^{-1}.
+\]
+In particular \(R_0=C_0=e\). Both offsets lie in \(K_s\), and every
+\(s\in S\) must be possible. If the short factor is last, invert the
+whole product and replace \(P\) by its pointwise inverse in \(G\).
+It suffices to consider the first and middle positions. In each case
+right-multiply \(P\) and the last factor by \(P(0)^{-1}\) to normalize
+\(P(0)=e\).
+
+\paragraph{First position.}
+Write \(P(z)=T(x,y)A(x)B(y)\). Evaluation on the two axes gives
+\[
+ T(x,0)=B(0)^{-1}A(x)^{-1},\qquad
+ T(0,y)=B(y)^{-1}A(0)^{-1}.
+\]
+Using \(s=B(0)^{-1}A(0)^{-1}\) we obtain
+\begin{equation}\label{eq:first}
+ T(x,y)s^{-1}=P(z)B(y)^{-1}A(x)^{-1}s^{-1}
+             =P(z)C_yR_x\in K_s .
+\end{equation}
+We can transpose \(x,y\) in this condition, since their AND is
+symmetric, to test the row offset first.
+
+\paragraph{Middle position.}
+Write \(P(z)=A(x)T(x,y)B(y)\) and \(h=sB(0)=A(0)^{-1}\).
+The axis identities now yield \(R_x=A(x)^{-1}h^{-1}\) and
+\(C_y=hB(y)^{-1}s^{-1}\). Thus
+\begin{equation}\label{eq:middle}
+ T(x,y)s^{-1}=R_x\bigl(hP(z)h^{-1}\bigr)C_y\in K_s .
+\end{equation}
+Here \(h\) can depend on the realized table. The test permits a
+separate choice of \(h\) for each \(s\), keeping the original \(P\)
+fixed. For an abelian group the two tests coincide.
+
+\paragraph{Which groups must be tested?}
+An element of order eight generates the cyclic group \(C_8\). If
+every nonidentity element has order two, inversion is the identity,
+so the group is abelian and isomorphic to \(C_2^3\). Otherwise take
+an element \(r\) of order four. Its subgroup has index two and is
+normal. An element \(t\) outside it conjugates \(r\) to \(r\) or
+\(r^{-1}\). Its square lies in \(\langle r\rangle\) and is \(e\) or
+\(r^2\), since we already treated order eight. In the commuting case,
+replacing \(t\) by \(tr^{-1}\) if necessary gives \(t^2=e\) and the
+group \(C_4\times C_2\). In the inverting case, \(t^2=e\) gives the
+dihedral group \(D_8\) and \(t^2=r^2\) gives the quaternion group
+\(Q_8\). These relations determine the tables on \(r^i t^j\) for
+\(0\le i<4\) and \(0\le j<2\).
+
+\paragraph{Exhaustion.}
+A common right translation of \(S\) preserves the family
+\(\{Ss^{-1}:s\in S\}\). For each size from one through four we thus
+retain the least such translate in the group table's order. A common
+automorphism applied to every group value preserves both tests.
+Enumerate all permutations fixing \(e\) that preserve the group table,
+then keep the least representative of each resulting orbit of
+bijections \(P\) with \(P(0)=e\). Each orbit has size \(|\Aut(G)|\)
+because \(P\) is onto.
+
+For each \(P,S\) and factor position we test every required translation
+until one fails. In the first position, after transposition, a row
+choice \(r\in K_s\) retains the column values \(c\in K_s\) satisfying
+\(P(x\AND y)rc\in K_s\). In the middle position, fix a conjugate
+\(Q=hPh^{-1}\) for the entire table and retain those satisfying
+\(rQ(x\AND y)c\in K_s\). As in Proposition~\ref{prop:xor}, nonempty
+column domains after the last row are sufficient for the fixed table
+test. A middle-position translation fails only if every conjugate fails.
+The enumeration gives the following counts.
+\[
+\begin{array}{@{}lrrrr@{}}
+\toprule
+ G & |\Aut(G)| & \text{Representatives of }P
+   & \text{Positions tested} & \text{Survivors}\\
+\midrule
+ C_2^3        &168&30     &1&0\\
+ C_8          &4  &1{,}260&1&0\\
+ C_4\times C_2&8  &630    &1&0\\
+ D_8          &8  &630    &2&0\\
+ Q_8          &24 &210    &2&0\\
+\bottomrule
+\end{array}
+\]
+Thus no group of order eight permits a factor with at most four used
+values. This argument relies on the factorization through \(G\).
+An unrestricted table on triples need not satisfy either
+\eqref{eq:first} or~\eqref{eq:middle}.
+
+\begin{proof}[Proof of Theorem~\ref{thm:finite}]
+The projection bound and Section~\ref{sec:five} exclude downloads
+below three and six bits for one and two ANDs, respectively. The
+group test excludes eight bits for three ANDs in the stated class.
+The one-bit block, the two-bit block and their product achieve the
+three upper bounds by XOR. The two remaining unrestricted splits at
+length three are exactly those listed after Lemma~\ref{lem:projection}.
+\end{proof}
+
+\section{Scope of the computation}\label{sec:verification}
+
+The accompanying \texttt{verify.py} uses integer and rational
+arithmetic. The proof of Theorem~\ref{thm:main} is independent of
+the computation. For Theorem~\ref{thm:finite}, the steps requiring
+exhaustion are the support test for \((2,2,1)\) and the group table
+tests. The reductions from protocols to those finite conditions are
+proved above.
+
+\paragraph{Lower bounds.}
+The program adds coefficient vectors for the three cuts
+in~\eqref{eq:cut} and checks all monotonicity and submodularity
+conditions on the rank witnesses at lengths one through three. It
+evaluates~\eqref{eq:projection} by enumerating partitions in order
+of first occurrence of each class. For the two-bit search it checks
+each separating certificate before rejection and requires every
+remaining bit assignment test to fail. For the group tests it checks
+the group laws, constructs the automorphisms, and searches the row
+and column domains. In particular the XOR minimum in
+Proposition~\ref{prop:xor} is checked separately from the order-eight
+exclusion.
+
+\paragraph{Construction.}
+The program enumerates all 64 one-coordinate and \(16{,}384\)
+two-coordinate executions. It compares histograms of full views
+across inputs, checks every output, and compares reply histograms
+between inputs with equal AND. It then checks the packed decoder for
+every legal first code and every pair of helper strings at lengths
+\(1,2,3,6\).
+
+For six coordinates, this last decoder check has \(27\cdot64^2\)
+cases. It justifies grouping helper pairs by their XOR. For each
+input and block the program counts tapes giving each first digit
+and helper XOR. Independence makes the multiplicity of a triple of
+block events the product of the three counts. The program checks
+the output on each of the resulting \(110{,}592\) nonempty classes
+and checks that their weights sum to \(2^{30}\) separately for each
+of the \(2^{12}\) input pairs. These classes account for all
+\(2^{42}\) executions without iterating over the full tapes.
+
+\section*{Author contributions}
+Qian Peng and Peiwei Wu conceived the research program, formulated the algorithmic framework and proof strategy, reviewed and revised the manuscript, and take responsibility for the content of the paper. AI assistants (Antigravity and Codex) contributed to proof exploration, verification scripting, and manuscript drafting.
+
+\begin{thebibliography}{2}
+\bibitem{FIKW}
+Ingerid Fosli, Yuval Ishai, Victor I.~Kolobov, and Mary Wootters.
+\newblock On the download rate of homomorphic secret sharing.
+\newblock In \emph{13th Innovations in Theoretical Computer Science
+Conference (ITCS 2022)}, LIPIcs 215, article 71. Schloss Dagstuhl,
+2022.
+\newblock \href{https://doi.org/10.4230/LIPIcs.ITCS.2022.71}{doi:10.4230/LIPIcs.ITCS.2022.71}.
+\href{https://arxiv.org/abs/2111.10126}{arXiv:2111.10126}.
+
+\bibitem{BW}
+Keller Blackwell and Mary Wootters.
+\newblock A characterization of optimal-rate linear homomorphic secret sharing.
+\newblock In \emph{15th Innovations in Theoretical Computer Science
+Conference (ITCS 2024)}, LIPIcs 287, article 16. Schloss Dagstuhl,
+2024.
+\newblock \href{https://doi.org/10.4230/LIPIcs.ITCS.2024.16}{doi:10.4230/LIPIcs.ITCS.2024.16}.
+\href{https://arxiv.org/abs/2311.14842}{arXiv:2311.14842}.
+\end{thebibliography}
+\end{document}
