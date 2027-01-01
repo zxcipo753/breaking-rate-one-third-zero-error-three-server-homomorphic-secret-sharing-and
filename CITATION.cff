@@ -1,8 +1,8 @@
 cff-version: "1.2.0"
 type: software
-title: "Three-Server Homomorphic Secret Sharing of Bitwise AND above Rate 1/3 with Zero Error"
+title: "Exact Zero-Error Capacity and Strict Client Separation for Nonlinear Homomorphic Secret Sharing of Bitwise AND"
 message: "Please cite the preprint for the results and this software for the finite computations."
-version: "1.0.0"
+version: "1.1.0"
 date-released: "2027-01-01"
 license: MIT
 authors:
@@ -18,11 +18,12 @@ keywords:
   - bitwise AND
   - download rate
   - nonlinear decoding
-  - zero-error computation
+  - zero-error capacity
+  - perfect privacy
 preferred-citation:
   type: unpublished
   status: preprint
-  title: "Three-Server Homomorphic Secret Sharing of Bitwise AND above Rate 1/3 with Zero Error"
+  title: "Exact Zero-Error Capacity and Strict Client Separation for Nonlinear Homomorphic Secret Sharing of Bitwise AND"
   authors:
     - given-names: Qian
       family-names: Peng
@@ -34,5 +35,5 @@ preferred-citation:
   year: 2027
   month: 1
   date-released: "2027-01-01"
-  version: "1.0.0"
+  version: "1.1.0"
   license: CC-BY-4.0

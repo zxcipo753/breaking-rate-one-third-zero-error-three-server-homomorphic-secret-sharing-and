@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Exact checks for three-server homomorphic secret sharing of bitwise AND.
+"""Exact checks for homomorphic secret sharing of bitwise AND.
 
 The finite lower bounds use necessary conditions on reply tables. The
-construction is checked separately by counting views and reply triples.
+constructions are checked separately by counting views and reply tuples.
 All arithmetic uses integers or exact fractions from the standard library.
 """
 
@@ -10,6 +10,7 @@ from collections import Counter
 from fractions import Fraction
 from functools import lru_cache, reduce
 from itertools import combinations, permutations, product
+from math import comb, prod
 from operator import or_
 
 
@@ -563,22 +564,22 @@ def finite_tests():
 
 
 # Independent encoders. Integers have little-endian bit coordinates.
-def correction(a, side):
+def vector_correction(a, side):
     return int(a == 3) if side == 0 else 2 * int(a == 2)
 
 
-def share(value, coin, side, n):
+def vector_share(value, coin, side, n):
     # The one-bit fallback omits the correction and its masking coin.
     mask = (1 << n) - 1
     a, u = coin & mask, (coin >> n) & mask
     b = value ^ a
     h = ((coin >> (2*n)) << side) if n == 2 else 0
-    shift = correction(a, side) if n == 2 else 0
+    shift = vector_correction(a, side) if n == 2 else 0
     return a, (b, u, h), (b, u ^ a, h ^ shift)
 
 
 def reply_1(a, c, n):
-    return (a & c) ^ ((correction(a, 0) ^ correction(c, 1)) if n == 2 else 0)
+    return (a & c) ^ ((vector_correction(a, 0) ^ vector_correction(c, 1)) if n == 2 else 0)
 
 
 def reply_helper(xs, ys, include_bd):
@@ -599,7 +600,7 @@ def block_test(n):
         check([[reply_1(a, c, n) for c in range(q)] for a in range(q)] ==
               [[0, 0, 2, 0], [0, 1, 2, 1], [0, 0, 0, 2], [1, 0, 1, 2]])
     ncoins = 1 << (2*n + int(n == 2))
-    cache = [[[share(x, r, s, n) for r in range(ncoins)] for x in range(q)]
+    cache = [[[vector_share(x, r, s, n) for r in range(ncoins)] for x in range(q)]
              for s in (0, 1)]
     reference = None
     multiplicities = {}
@@ -640,21 +641,36 @@ def join(chunks, widths):
     return result
 
 
-def pack(digits, radices):
-    result, place = 0, 1
-    for d, base in zip(digits, radices):
-        check(0 <= d < base)
-        result += d * place
-        place *= base
-    return result
+def trit_width(m):
+    return (3**m - 1).bit_length()
 
 
-def decode(code, b, c, widths, radices):
+def pack_digits(digits, high_bit=None):
+    """First digit least significant. Append any leftover at a binary boundary."""
+    check(all(d in (0, 1, 2) for d in digits))
+    code = sum(d * 3**i for i, d in enumerate(digits))
+    if high_bit is not None:
+        check(high_bit in (0, 1))
+        code |= high_bit << trit_width(len(digits))
+    return code
+
+
+def unpack_digits(code, m, odd=False):
+    width = trit_width(m)
+    check(0 <= code < 1 << (width + int(odd)))
+    high = code >> width
+    low = code & ((1 << width) - 1)
     digits = []
-    for base in radices:
-        code, d = divmod(code, base)
+    for _ in range(m):
+        low, d = divmod(low, 3)
         digits.append(d)
-    check(code == 0)
+    check(low == 0, "unused trit string")
+    return tuple(digits) + ((high,) if odd else ())
+
+
+def decode(code, b, c, widths):
+    m, odd = divmod(sum(widths), 2)
+    digits = unpack_digits(code, m, odd)
     return join(digits, widths) ^ b ^ c
 
 
@@ -664,12 +680,18 @@ def packed_test(widths, blocks, expected_bits):
     n = sum(widths)
     radices = tuple(3 if w == 2 else 2 for w in widths)
     domain = list(product(*(range(r) for r in radices)))
-    codebook = {digits: pack(digits, radices) for digits in domain}
-    check(set(codebook.values()) == set(range(len(domain))))
+    m, odd = divmod(n, 2)
+    check(widths == (2,) * m + (1,) * odd)
+    codebook = {d: pack_digits(d[:m], d[-1] if odd else None) for d in domain}
+    check(set(codebook.values()) == {p + (a << trit_width(m))
+                                     for a in range(1 + odd) for p in range(3**m)})
+    check(len(set(codebook.values())) == len(domain))
+    if widths == (2, 1):
+        check(codebook[0, 1] == 4 and 3 not in codebook.values())
     if widths == (2, 2, 2):
         # Valid triples (code, 0, 0) already witness non-affinity of decoding.
-        check([decode(i, 0, 0, widths, radices) for i in range(4)] == [0, 1, 2, 4])
-    bits = (len(domain)-1).bit_length() + 2*n
+        check([decode(i, 0, 0, widths) for i in range(4)] == [0, 1, 2, 4])
+    bits = trit_width(m) + odd + 2*n
     check(bits == expected_bits)
     # Independently verify the decoder on its full domain of valid codes.
     # Consequently all pairs of helper replies with the same XOR can be
@@ -677,7 +699,7 @@ def packed_test(widths, blocks, expected_bits):
     for digits, code in codebook.items():
         a = join(digits, widths)
         for b, c in product(range(1 << n), repeat=2):
-            check(decode(code, b, c, widths, radices) == a ^ b ^ c)
+            check(decode(code, b, c, widths) == a ^ b ^ c)
     options = []
     for w in widths:
         bins_by_input = Counter()
@@ -690,7 +712,7 @@ def packed_test(widths, blocks, expected_bits):
     for rows in product(*options):
         xs, ys, digits, sums, weights = zip(*rows)
         x, y = join(xs, widths), join(ys, widths)
-        result = decode(codebook[digits], join(sums, widths), 0, widths, radices)
+        result = decode(codebook[digits], join(sums, widths), 0, widths)
         check(result == x & y, 'packing', x, y, rows)
         weight = 1
         for factor in weights:
@@ -706,14 +728,842 @@ def packed_test(widths, blocks, expected_bits):
           % (n, bits, len(total), expected, bins))
 
 
-def main():
-    finite_tests()
+def vector_tests():
     blocks = {n: block_test(n) for n in (1, 2)}
     for widths, bits in [((1,), 3), ((2,), 6), ((2, 1), 9), ((2, 2, 2), 17)]:
         packed_test(widths, blocks, bits)
     check(16 < 3 * 3 * 3 <= 32 and Fraction(6, 17) - Fraction(1, 3) == Fraction(1, 51))
-    print('PASS: fixed-length zero-error rate 6/17 > 1/3')
 
 
-if __name__ == '__main__':
+# The two input bits of a gate are the low and high bits of w. A truth
+# table is a four-bit integer indexed by w, so AND is table 1000 (binary).
+AND = 8
+PAIRS = range(4)
+
+
+def gate(f, w):
+    return (f >> w) & 1
+
+
+def pair_share(q, lane, w, h, pad):
+    """One independent gate encoder. Each view consists of b and three residues."""
+    b = w ^ h
+    normal = (b,) + pad
+    shifted = (b,) + tuple((pad[j - 1] + int(h == j)) % q for j in (1, 2, 3))
+    if lane == 0:
+        return normal, shifted, normal
+    return normal, normal, shifted
+
+
+def evaluate(q, lane, server, f, view):
+    """Only the local view and public parameters are arguments."""
+    b = view[0]
+    base = gate(f, b)
+    v = base if server == lane + 1 else 0
+    for j in (1, 2, 3):
+        v += (gate(f, b ^ j) - base) * view[j]
+    return v % q
+
+
+def unpack(q, answers):
+    a, b, c = answers
+    return (b - a) % q, (c - a) % q
+
+
+def gate_rows(q, lane, w):
+    """Enumerate every tape, including all 16 public choices of the gate."""
+    rows = []
+    counts = [Counter() for _ in range(16)]
+    for h in PAIRS:
+        for pad in product(range(q), repeat=3):
+            views = pair_share(q, lane, w, h, pad)
+            for f in range(16):
+                reply = tuple(evaluate(q, lane, i, f, views[i]) for i in range(3))
+                expected = [0, 0]
+                expected[lane] = gate(f, w)
+                check(unpack(q, reply) == tuple(expected), q, f, lane, w, h, pad)
+                counts[f][reply] += 1
+                if f == AND:
+                    rows.append((views, reply))
+    size = 4 * q**3
+    for f, hist in enumerate(counts):
+        heads = (0,) if f in (0, 15) else range(q)
+        exact = Counter()
+        for a in heads:
+            t = [a] * 3
+            t[lane + 1] = (a + gate(f, w)) % q
+            exact[tuple(t)] = size // len(heads)
+        check(hist == exact, q, lane, w, f)
+    check(len(rows) == size)
+    return rows
+
+
+def layer(q):
+    """Literal double tape loop, no sampling, for two ANDs in Z/q."""
+    rows = [[gate_rows(q, lane, w) for w in PAIRS] for lane in range(2)]
+    size = (4 * q**3)**2
+    ref = None
+    answer_tables = {}
+    for x, y in product(PAIRS, repeat=2):
+        w0, w1 = (x & 1) + 2 * (y & 1), (x >> 1) + 2 * (y >> 1)
+        expected = (x & y & 1, (x & y) >> 1)
+        local = [Counter() for _ in range(3)]
+        replies = Counter()
+        for (view0, r0), (view1, r1) in product(rows[0][w0], rows[1][w1]):
+            triple = ((r0[0] + r1[0]) % q, (r0[1] + r1[1]) % q, (r0[2] + r1[2]) % q)
+            check(unpack(q, triple) == expected, q, x, y, triple)
+            replies[triple] += 1
+            for i in range(3):
+                local[i][(view0[i], view1[i], triple[i])] += 1
+        if ref is None:
+            ref = local
+        check(local == ref, "full local view histogram", q, x, y)
+        for hist in local:
+            check(len(hist) == size and set(hist.values()) == {1})
+        exact = Counter({(a, (a + expected[0]) % q, (a + expected[1]) % q): size // q
+                         for a in range(q)})
+        check(replies == exact, q, x, y, replies)
+        answer_tables[x, y] = replies
+    print("Z/%d two ANDs: 16 inputs x %d tapes = %d, all views and replies exact" %
+          (q, size, 16 * size))
+    return answer_tables, ref
+
+
+def combine(low, high):
+    """All 2^34 executions, by products of exact reply multiplicities."""
+    lo, vlo = low
+    hi, vhi = high
+    tapes = 1 << 26
+    # The ordered pair of the two local views determines the merged reply.
+    # Each factor was checked entry by entry against a common histogram.
+    for i in range(3):
+        check(len(vlo[i]) * len(vhi[i]) == tapes)
+        check(set(vlo[i].values()) == set(vhi[i].values()) == {1})
+    total = bins = 0
+    support = set()
+    for x, y in product(range(16), repeat=2):
+        hist = Counter()
+        for (l, nl), (h, nh) in product(lo[x & 3, y & 3].items(),
+                                      hi[x >> 2, y >> 2].items()):
+            reply = tuple((l[i] + 2 * h[i]) % 4 for i in range(3))
+            z0, z1 = unpack(4, reply)
+            z = (z0 & 1) | ((z1 & 1) << 1) | ((z0 >> 1) << 2) | ((z1 >> 1) << 3)
+            check(z == (x & y), "carry", x, y, l, h)
+            hist[reply] += nl * nh
+            bins += 1
+        z = x & y
+        u, v = (z & 1) + 2 * ((z >> 2) & 1), ((z >> 1) & 1) + 2 * (z >> 3)
+        expected = Counter({(a, (a + u) % 4, (a + v) % 4): tapes // 4 for a in range(4)})
+        check(hist == expected, "joint transcript", x, y)
+        check(sum(hist.values()) == tapes)
+        total += sum(hist.values())
+        support.update(hist)
+    check(len(support) == 64 and total == 1 << 34 and bins == 2048)
+    # The XOR around an affine binary rectangle must vanish.
+    corner = [unpack(4, (a, b, 0))[0] for a, b in product((0, 1), repeat=2)]
+    check(corner[0] ^ corner[1] ^ corner[2] ^ corner[3] != 0)
+    print("Four ANDs: %d bins, %d executions, all 64 replies, nonlinear decoding" %
+          (bins, total))
+
+
+def feasible(table, n, palette):
+    """Solve F(i) XOR G(j) XOR table[i][j] in palette, F(0)=G(0)=0."""
+    allowed = tuple(indices(palette))
+    translates = [sum(1 << (a ^ t) for a in allowed) for t in range(n)]
+    # In both tables, the last row takes every value. Its differences
+    # from the zero row must belong to the sumset of the palette.
+    check(set(table[-1]) == set(range(n)))
+    if any(not (palette & s) for s in translates):
+        return False
+    rows = sorted(table[1:], key=lambda r: -len(set(r)))
+
+    def visit(i, domains):
+        if i == len(rows):
+            return True
+        row = rows[i]
+        for f in allowed:
+            updated = []
+            for j, d in enumerate(domains, 1):
+                new = d & translates[row[j] ^ f]
+                if not new:
+                    break
+                updated.append(new)
+            else:
+                if visit(i + 1, updated):
+                    return True
+        return False
+
+    return visit(0, [palette] * (len(table[0]) - 1))
+
+
+def palette_search(k, limit):
+    n = 1 << k
+    table = [[i & j for j in range(n)] for i in range(n)]
+    perms = [tuple(sum(((x >> i) & 1) << p[i] for i in range(k)) for x in range(n))
+             for p in permutations(range(k))]
+    seen = set()
+    cases = 0
+    for tail in combinations(range(1, n), limit - 1):
+        vals = (0,) + tail
+        mask = sum(1 << t for t in vals)
+        if mask in seen:
+            continue
+        seen.update(sum(1 << p[t] for t in vals) for p in perms)
+        cases += 1
+        check(not feasible(table, n, mask), k, vals)
+    check(len(seen) == comb(n - 1, limit - 1))
+    print("k=%d: no palette of size <= %d (%d palettes, %d orbits)" %
+          (k, limit, len(seen), cases))
+
+
+def cnf_two():
+    # Group the two bits of a piece at a coordinate. Swapping the two
+    # bits of the column piece turns the alternating form into a dot product.
+    def cross(i, j):
+        w = i & j
+        return ((w ^ (w >> 1)) & 1) | (((w >> 1) ^ (w >> 2)) & 2)
+    table = [[cross(i, j) for j in range(16)] for i in range(16)]
+    for lost in (1, 2, 3):
+        check(not feasible(table, 4, 15 ^ (1 << lost)), "CNF", lost)
+    check(feasible(table, 4, 15))
+    print("Two-coordinate replicated additive sharing: no three-symbol XOR factor")
+
+
+def pop(x):
+    return bin(x).count("1")
+
+
+def rank_bound(k, budget):
+    """Maximize the rank sum over small downsets containing all singletons."""
+    fixed = {0} | {1 << i for i in range(k)}
+    rest = sorted(set(range(1 << k)) - fixed, key=pop)
+    # At k <= 6 and the budgets below no four-set can fit.
+    rest = [x for x in rest if (1 << pop(x)) + k - pop(x) <= budget]
+
+    def visit(start, weight):
+        if len(fixed) == budget:
+            return weight
+        best = weight
+        for i in range(start, len(rest)):
+            x = rest[i]
+            if all((x ^ (1 << j)) in fixed for j in indices(x)):
+                fixed.add(x)
+                best = max(best, visit(i + 1, weight + (1 << pop(x))))
+                fixed.remove(x)
+        return best
+
+    cap = visit(0, 1 + 2 * k)
+    check(cap < 1 << k, k, budget, cap)
+    print("k=%d: size <= %d gives rank sum <= %d < %d" % (k, budget, cap, 1 << k))
+
+
+def product_palette(k):
+    mask = sum(1 << i for i in range(0, k - 1, 2))
+    values = set()
+    for a, c in product(range(1 << k), repeat=2):
+        f = a & (a >> 1) & mask
+        g = (c & ~(c << 1)) & (mask << 1)
+        values.add((a & c) ^ f ^ g)
+    check(len(values) == 3**(k // 2) * 2**(k % 2))
+    return len(values)
+
+
+# The four scalar clients are ordered x0, y0, x1, y1. Each has its own
+# four-bit tape. Server functions below have only their own shares.
+def scalar_share(bit, tape):
+    p, q, m, u = ((tape >> i) & 1 for i in range(4))
+    r = bit ^ p ^ q
+    return (p, q), (p, r, m, u), (q, r, m ^ (p & q), u)
+
+
+def quadratic(v):
+    a, b, c, d = v
+    return (a & b) | ((c & d) << 1)
+
+
+def scalar_correction(v):
+    a, b, c, d = v
+    return (a ^ b ^ c ^ ((a ^ b) & c)) | (((a ^ b) & d) << 1)
+
+
+def polar(v, w):
+    return quadratic(tuple(a ^ b for a, b in zip(v, w))) ^ quadratic(v) ^ quadratic(w)
+
+
+def eval_a(view):
+    p, q = zip(*view)
+    s, t = p[0] ^ p[1] ^ q[2], q[0] ^ q[1] ^ p[2]
+    low = s | t
+    high = (p[3] & s) ^ (q[3] & t)
+    return low | (high << 1)
+
+
+def eval_helper(view, include_r):
+    v, r, m, u = zip(*view)
+    pad = (u[0] ^ u[1]) | ((u[2] ^ u[3]) << 1)
+    mask = m[0] ^ m[1] ^ m[2]
+    return (polar(v, r) ^ quadratic(v) ^ scalar_correction(v) ^ mask ^ pad
+            ^ (quadratic(r) if include_r else 0))
+
+
+def scalar_block():
+    # Precompute one deterministic reply per possible local view. The
+    # tape enumeration below still counts every four-client execution.
+    alph = (tuple(product((0, 1), repeat=2)), tuple(product((0, 1), repeat=4)))
+    funcs = (eval_a, lambda v: eval_helper(v, True), lambda v: eval_helper(v, False))
+    lookup = []
+    for i, f in enumerate(funcs):
+        choices = alph[int(i != 0)]
+        lookup.append({view: f(view) for view in product(choices, repeat=4)})
+    parts = [[scalar_share(bit, tape) for tape in range(16)] for bit in (0, 1)]
+    ref = None
+    by_z = {}
+    dist = Counter()
+    for bits in product((0, 1), repeat=4):
+        z = quadratic(bits)
+        hist = [Counter() for _ in range(3)]
+        out = Counter()
+        for shares in product(*(parts[bit] for bit in bits)):
+            va, vb, vc = zip(*shares)
+            a, b, c = lookup[0][va], lookup[1][vb], lookup[2][vc]
+            check(a in (0, 1, 3) and (a ^ b ^ c) == z, bits, va, vb, vc)
+            # The lookup is a deterministic function of the entire view,
+            # so comparing these keys also compares (view, reply) counts.
+            hist[0][va] += 1
+            hist[1][vb] += 1
+            hist[2][vc] += 1
+            out[a, b, c] += 1
+            dist[a] += 1
+        if ref is None:
+            ref = hist
+        check(hist == ref, "scalar view histogram", bits)
+        for i, h in enumerate(hist):
+            check(len(h) == (256 if i == 0 else 65536))
+            check(set(h.values()) == ({256} if i == 0 else {1}))
+        check(out == by_z.setdefault(z, out), "output privacy", bits)
+        check(sum(out.values()) == 65536 and len(out) == 12)
+    check(len(by_z) == 4 and set(dist) == {0, 1, 3})
+    check(dist == {0: 262144, 1: 393216, 3: 393216})
+    print("Scalar: 16 inputs x 65536 tapes, exact views and transcripts, counts", dict(dist))
+    return by_z
+
+
+def last_gate():
+    def h(v):
+        return v[0] & v[1]
+
+    def cross(v, w):
+        return (v[0] & w[1]) ^ (v[1] & w[0])
+    ref = None
+    by_z = {}
+    for x, y in product(range(2), repeat=2):
+        views = [Counter() for _ in range(3)]
+        replies = Counter()
+        for tx, ty in product(range(16), repeat=2):
+            local = tuple(zip(scalar_share(x, tx), scalar_share(y, ty)))
+            p, q = zip(*local[0])
+            v, r, _, u = zip(*local[1])
+            w, r3, _, u3 = zip(*local[2])
+            a = cross(p, q)
+            b = cross(v, r) ^ h(v) ^ h(r) ^ u[0]
+            c = cross(w, r3) ^ h(w) ^ u3[0]
+            check(a ^ b ^ c == x & y)
+            for i in range(3):
+                views[i][local[i]] += 1
+            replies[a, b, c] += 1
+        if ref is None:
+            ref = views
+        check(views == ref and replies == by_z.setdefault(x & y, replies))
+    print("Scalar leftover: 4 inputs x 256 tapes, all views and transcripts exact")
+    return by_z
+
+
+def odd_packing(blocks, tail):
+    """Check a pair followed by one gate, including every reply multiplicity."""
+    for x, y in product(range(8), repeat=2):
+        z = x & y
+        mass = 0
+        for ((a, b, c), n), ((d, e, f), k) in product(
+                blocks[z & 3].items(), tail[z >> 2].items()):
+            code = pack_digits(((0, 1, 3).index(a),), d)
+            digit, bit = unpack_digits(code, 1, True)
+            word = (0, 1, 3)[digit] | (bit << 2)
+            check(word ^ (b | (e << 2)) ^ (c | (f << 2)) == z)
+            mass += n * k
+        check(mass == 1 << 24)
+
+
+def ternary_pack(tables):
+    symbols = (0, 1, 3)
+    used = set()
+    counts = Counter()
+    for trits in product(range(3), repeat=3):
+        code = sum(t * 3**i for i, t in enumerate(trits))
+        check(code == pack_digits(trits) and 0 <= code < 32 and code not in used)
+        used.add(code)
+        recovered = 0
+        for j in range(3):
+            code, digit = divmod(code, 3)
+            recovered |= symbols[digit] << (2*j)
+        check(code == 0)
+        for b, c in product(range(64), repeat=2):
+            decoded = recovered ^ b ^ c
+            output, mult = 0, 1
+            for j, digit in enumerate(trits):
+                triple = (symbols[digit], (b >> (2*j)) & 3, (c >> (2*j)) & 3)
+                z = triple[0] ^ triple[1] ^ triple[2]
+                output |= z << (2*j)
+                mult *= tables[z][triple]
+            check(output == decoded and mult > 0)
+            counts[output] += mult
+    check(used == set(range(27)) and 6 * 3 > 5 + 6 + 6)
+    check(len(counts) == 64 and set(counts.values()) == {1 << 48})
+    # Each of the 4096 inputs has one of the checked output laws.
+    check(sum(counts[x & y] for x, y in product(range(64), repeat=2)) == 1 << 60)
+    print("Scalar packing: 27 x 64 x 64 replies, 2^60 executions, lengths 5+6+6")
+
+
+def assignment_check():
+    # Index 2*t is special. Helpers are 0,...,2*t-1.
+    for t in range(1, 6):
+        helpers = set(range(2*t))
+        pieces = [frozenset(i) for i in combinations(range(2*t+1), t)]
+        left = {i for i in pieces if i <= helpers and 0 in i}
+        right = {i for i in pieces if i <= helpers and 0 not in i}
+        check(left and right and {frozenset(helpers-i) for i in left} == right)
+        for i, j in product(pieces, repeat=2):
+            crossing = (i in left and j in right) or (i in right and j in left)
+            if crossing:
+                check(2*t not in (i | j))
+            else:
+                check(helpers - (i | j), t, i, j)
+        for i in left | right:
+            check(helpers - i)
+    print("Threshold assignment: every ordered index pair for t=1,...,5")
+
+
+def cycle_feasibility(periods):
+    # Left vertices p and right vertices q. Each edge excludes
+    # the four assignments F(p) XOR G(q) = H(q-p).
+    vertices = list(product(*(range(m) for m in periods)))
+    number = len(vertices)
+    index = dict(zip(vertices, range(number)))
+    graph = [[] for _ in range(2 * number)]
+    for p in vertices:
+        i = index[p]
+        for d in product((0, 1), repeat=4):
+            q = tuple((x + y) % m for x, y, m in zip(p, d, periods))
+            j = number + index[q]
+            graph[i].append((j, quadratic(d)))
+            graph[j].append((i, quadratic(d)))
+
+    sizes = [pop(d) for d in range(16)]
+
+    def visit(dom, i, bit):
+        dom = dom[:]
+        dom[i] = bit
+        stack = [i]
+        while stack:
+            i = stack.pop()
+            v = dom[i].bit_length() - 1
+            for j, w in graph[i]:
+                ban = 1 << (v ^ w)
+                if dom[j] & ban:
+                    dom[j] ^= ban
+                    if not dom[j]:
+                        return False
+                    if sizes[dom[j]] == 1:
+                        stack.append(j)
+        pos, best = None, -1
+        for i, a in enumerate(dom):
+            if sizes[a] > 1:
+                score = (100 * (4 - sizes[a]) +
+                         sum(4 - sizes[dom[j]] for j, _ in graph[i] if sizes[dom[j]] > 1))
+                if score > best:
+                    best, pos = score, i
+        if pos is None:
+            return True
+        return any(visit(dom, pos, 1 << v) for v in indices(dom[pos]))
+
+    return visit([15] * len(graph), 0, 1)
+
+
+def cycles():
+    cases = [(2, 2, 2, 2), (4, 2, 2, 2), (4, 4, 2, 2), (4, 2, 4, 2),
+             (4, 4, 4, 2), (4, 4, 4, 4)]
+    results = [cycle_feasibility(periods) for periods in cases]
+    check(results == [False, False, False, False, True, True], results)
+    print("Cycle periods (2 or 4):", list(zip(cases, results)))
+
+
+def two_ternaries(cyclic, labels):
+    """Orbit test for two compressed factors and any group of order four."""
+    def add(a, b):
+        return (a + b) % 4 if cyclic else a ^ b
+
+    def minus(a, b):
+        return (a - b) % 4 if cyclic else a ^ b
+
+    # Key 0 is the identity and the normalized output label of 00.
+    shift = [tuple(labels[x & y] for y in PAIRS) for x in PAIRS]
+
+    def move(h, x):
+        return tuple(minus(a, b) for a, b in zip(h, shift[x]))
+
+    def allowed(h):
+        return {v for v in PAIRS if all(add(a, v) != 0 for a in h)}
+
+    unseen = {(0,) + t for t in product(PAIRS, repeat=3)}
+    valid = []
+    while unseen:
+        start = min(unseen)
+        orbit, pending = {start}, [start]
+        while pending:
+            h = pending.pop()
+            for x in PAIRS:
+                g = move(h, x)
+                if g not in orbit:
+                    orbit.add(g)
+                    pending.append(g)
+        unseen -= orbit
+        dom = {h: allowed(h) for h in orbit}
+        if not all(dom.values()):
+            continue
+        lower = sum(len(dom[h]) == 1 for h in orbit)
+        upper = [sum(bool(dom[h] & dom[move(h, x)]) for h in orbit) for x in PAIRS]
+        check(upper[3] <= lower)
+        valid.append((len(orbit), lower, upper[3]))
+        if upper[3] < lower:
+            continue
+        # Equality at x=0,3 is forced. Use x=1,2 only if their upper
+        # bounds also match lower on *all* surviving orbits (cyclic case).
+        use = tuple(PAIRS) if cyclic else (0, 3)
+        check(all(upper[x] == lower for x in use if x))
+        edges = []
+        for x in use:
+            for h in orbit:
+                g = move(h, x)
+                equal = (len(dom[h]) == 1) if x == 0 else bool(dom[h] & dom[g])
+                edges.append((h, g, equal))
+        left = {h: set(d) for h, d in dom.items()}
+        right = {h: set(d) for h, d in dom.items()}
+        while True:
+            changed = False
+            for h, g, equal in edges:
+                l, r = left[h], right[g]
+                good_l = {a for a in l if any((a == b) == equal for b in r)}
+                good_r = {b for b in r if any((a == b) == equal for a in l)}
+                if good_l != l or good_r != r:
+                    left[h], right[g] = good_l, good_r
+                    changed = True
+            if not changed:
+                break
+        check(not all(left.values()) or not all(right.values()), cyclic, labels, start)
+    return sorted(valid)
+
+
+def simultaneous_check():
+    for cyclic in (False, True):
+        profiles = Counter()
+        for perm in permutations((1, 2, 3)):
+            cases = two_ternaries(cyclic, (0,) + perm)
+            profiles[tuple(sorted(Counter(cases).items()))] += 1
+        print("Z/4" if cyclic else "XOR", "two ternaries excluded; orbit profiles",
+              dict(profiles))
+
+
+def scalar_and_table_tests(signed):
+    blocks = scalar_block()
+    ternary_pack(blocks)
+    tail = last_gate()
+    odd_packing(blocks, tail)
+    signed_odd(signed, tail)
+    assignment_check()
+    cycles()
+    combine(layer(4), layer(2))
+    for k, budget in ((2, 2), (3, 5), (4, 8)):
+        palette_search(k, budget)
+    cnf_two()
+    simultaneous_check()
+    rank_bound(5, 10)
+    rank_bound(6, 16)
+    upper = [product_palette(k) for k in range(1, 7)]
+    check(upper == [2, 3, 6, 9, 18, 27])
+    # R>47/125, with two full helpers, is equivalent to s^47 < 2^(31k).
+    cutoffs = []
+    for k in range(1, 7):
+        cutoffs.append(max(s for s in range(1, 1 << k) if s**47 < (1 << (31*k))))
+    check(cutoffs == [1, 2, 3, 6, 9, 15])
+    print("Product alphabets:", upper, "  strict 0.376 cutoffs:", cutoffs)
+
+
+# Signed MDS sharing. For r=2 the integer a+3b represents a+bT, T^2 = -1.
+def field_tables(q):
+    check(q in (3, 9))
+
+    def add(a, b):
+        return (a + b) % 3 + 3 * ((a // 3 + b // 3) % 3)
+
+    def mul(a, b):
+        x, y = a % 3, a // 3
+        u, v = b % 3, b // 3
+        return (x*u - y*v) % 3 + 3 * ((x*v + y*u) % 3)
+
+    field = range(q)
+    plus = [[add(a, b) for b in field] for a in field]
+    times = [[mul(a, b) for b in field] for a in field]
+    for a in field:
+        check(add(0, a) == a and add(a, mul(2, a)) == 0 and mul(1, a) == a)
+        if a:
+            check(set(times[a]) == set(field))
+    for a, b, c in product(field, repeat=3):
+        check(add(a, b) == add(b, a) and mul(a, b) == mul(b, a))
+        check(add(a, add(b, c)) == add(add(a, b), c))
+        check(mul(a, mul(b, c)) == mul(mul(a, b), c))
+        check(mul(a, add(b, c)) == add(mul(a, b), mul(a, c)))
+    return plus, times
+
+
+def signed_mds(s, t):
+    """Exhaust the full block by convolution of finite, independent laws.
+
+    A mask is a polynomial evaluation vector. A reply bin is indexed by a
+    shift in the last s-t positions AND a mask. Compressed histograms give
+    the count per mask, not just the mass of the shift. The loops check
+    every mask translation and expand all nonempty bins at the decoder.
+    """
+    r = 1 if s <= 3 else 2
+    q = 3**r
+    n = r * (s - t)
+    plus, times = field_tables(q)
+
+    def evaluate_at(coeffs, a):
+        u = 0
+        for c in reversed(coeffs):
+            u = plus[times[a][u]][c]
+        return u
+
+    def add(u, v):
+        return tuple(plus[x][y] for x, y in zip(u, v))
+
+    def scale(sign, u):
+        return tuple(times[sign][x] for x in u)
+
+    masks = tuple(tuple(evaluate_at(c, i) for i in range(s))
+                  for c in product(range(q), repeat=t))
+    size = q**t
+    code = set(masks)
+    interpolate = {u[:t]: u for u in masks}
+    check(len(code) == len(interpolate) == size)
+    check(min(sum(x != 0 for x in u) for u in masks if any(u)) == s - t + 1)
+    # Summing two uniform masks gives each mask exactly size times.
+    # This same convolution applies at every later addition.
+    for u in masks:
+        check({add(u, v) for v in masks} == code)
+
+    coalitions = [a for j in range(1, t + 1) for a in combinations(range(s), j)]
+    for a in coalitions:
+        seen = Counter(tuple(v[i] for i in a) for v in masks)
+        check(len(seen) == q**len(a) and set(seen.values()) == {q**(t - len(a))})
+
+    def impulse(j, digit):
+        slot, h = divmod(j, r)
+        return tuple(times[digit][3**h] if i == t + slot else 0 for i in range(s))
+
+    # One encoder per bit. The X encoder also sends one common sign to
+    # all servers. At a nonempty coalition a single copy encodes all copies.
+    # The Y masks are independent of that sign. Thus the complete coalition
+    # view law is the Cartesian product of the histograms checked here.
+    shifts = {}
+    for j in range(n):
+        words = [[add(u, impulse(j, 1 - b)) for u in masks] for b in (0, 1)]
+        for a in coalitions:
+            marginal = [Counter(tuple(w[i] for i in a) for w in table)
+                        for table in words]
+            check(marginal[0] == marginal[1] and len(marginal[0]) == q**len(a))
+            for signs in ((None,), (1, 2)):
+                views = [Counter({(v, sign): mult for v, mult in law.items()
+                                  for sign in signs}) for law in marginal]
+                check(views[0] == views[1])
+                check(set(views[0].values()) == {q**(t - len(a))})
+                check(sum(views[0].values()) == size * len(signs))
+        # Evaluate locally on every scalar share for both signs. Split
+        # the result by interpolation into its mask and its data shift.
+        for b, sign in product((0, 1), (1, 2)):
+            residuals = Counter()
+            noise = Counter()
+            for w in words[b]:
+                term = scale(sign, w)
+                mask = interpolate[term[:t]]
+                delta = add(term, scale(2, mask))
+                residuals[delta] += 1
+                noise[mask] += 1
+            check(noise == Counter(masks))
+            check(residuals == {impulse(j, sign * (1 - b)): size})
+            shifts[j, b, sign] = next(iter(residuals))
+
+    # Local evaluation is sign*(X+Y). Its distributive expansion was
+    # checked for all field elements, including every possible share pair.
+    gate_shift = {}
+    for j, x, y, sign in product(range(n), (0, 1), (0, 1), (1, 2)):
+        d = add(shifts[j, x, sign], shifts[j, y, sign])
+        check(d == impulse(j, sign * (2 - x - y) % 3))
+        gate_shift[j, x, y, sign] = d
+
+    # Keep every input and every sign tuple. The 2n independent mask
+    # permutations, followed by the checked convolution, have this common
+    # multiplicity for EACH aggregate mask, conditional on the signs.
+    per_mask = size**(2*n - 1)
+    tapes = 2**n * size**(2*n)
+    by_output = {}
+    for x, y in product(range(1 << n), repeat=2):
+        hist = Counter()
+        for signs in product((1, 2), repeat=n):
+            shift = (0,) * s
+            for j, sign in enumerate(signs):
+                shift = add(shift, gate_shift[j, (x >> j) & 1, (y >> j) & 1, sign])
+            hist[shift] += per_mask
+        z = x & y
+        check(size * sum(hist.values()) == tapes)
+        check(hist == by_output.setdefault(z, hist), "transcript law", s, t, x, y)
+
+    # Compare with an independent output-only simulator and decode every
+    # distinct reply. Distinct shift/mask pairs must never collide.
+    decoded = {}
+    laws = {}
+    for z, hist in by_output.items():
+        target = Counter()
+        digits = [(0,) if z >> j & 1 else (1, 2) for j in range(n)]
+        for vals in product(*digits):
+            data = tuple(pack_digits(vals[i:i+r]) for i in range(0, n, r))
+            target[(0,) * t + data] = per_mask * 2**pop(z)
+        check(hist == target, "simulator", s, t, z)
+        replies = Counter()
+        for shift, weight in hist.items():
+            for u in masks:
+                msg = add(u, shift)
+                check(msg not in decoded)
+                delta = add(msg, scale(2, interpolate[msg[:t]]))
+                ds = [a for symbol in delta[t:] for a in unpack_digits(symbol, r)]
+                recovered = sum((a == 0) << j for j, a in enumerate(ds))
+                check(recovered == z and delta == shift, "decoding", s, t, msg)
+                decoded[msg] = z
+                replies[msg] = weight
+        check(sum(replies.values()) == tapes)
+        laws[z] = replies
+    check(len(laws) == 2**n and len(decoded) == q**s)
+    print("Signed MDS (%d,%d) GF(%d), %d ANDs: %d inputs x %d tapes, "
+          "%d coalitions, %d replies; correct, private, output-only" %
+          (s, t, q, n, 4**n, tapes, len(coalitions), len(decoded)))
+    return laws
+
+
+def signed_block():
+    """A separate literal enumeration of the three-server, two-gate block."""
+    def encode(b, j, mask, sign):
+        return tuple(((mask + (i == j + 1) * (1 - b)) % 3, sign) for i in range(3))
+
+    def local(view):
+        (x0, u), (y0, _), (x1, v), (y1, _) = view
+        return ((x0 + y0) * u + (x1 + y1) * v) % 3
+
+    laws = {}
+    reference = None
+    for x, y in product(range(4), repeat=2):
+        bits = (x & 1, y & 1, x >> 1, y >> 1)
+        views = [Counter() for _ in range(3)]
+        replies = Counter()
+        for masks in product(range(3), repeat=4):
+            for u, v in product((1, 2), repeat=2):
+                signs = (u, None, v, None)
+                shares = [encode(b, i // 2, masks[i], signs[i]) for i, b in enumerate(bits)]
+                observed = list(zip(*shares))
+                for i, view in enumerate(observed):
+                    views[i][view] += 1
+                a, b, c = map(local, observed)
+                check(int(a == b) + 2 * int(a == c) == (x & y))
+                replies[a, b, c] += 1
+        if reference is None:
+            reference = views
+        check(views == reference and all(len(h) == 324 for h in views))
+        check(replies == laws.setdefault(x & y, replies))
+        check(len(replies) == 3 * 2**(2 - pop(x & y)))
+        check(set(replies.values()) == {27 * 2**pop(x & y)})
+    print("Signed block: 16 inputs x 324 tapes, every complete view and transcript checked")
+    return laws
+
+
+def signed_odd(laws, tail):
+    """On three gates, append each final bit at bit 2 of its server's code."""
+    valid = {(t + 4*b) for t in range(3) for b in (0, 1)}
+    check({pack_digits((t,), b) for t in range(3) for b in (0, 1)} == valid)
+    decoded = {}
+    for msg in product(valid, repeat=3):
+        (a, u), (b, v), (c, w) = (unpack_digits(code, 1, True) for code in msg)
+        decoded[msg] = int(a == b) | (int(a == c) << 1) | ((u ^ v ^ w) << 2)
+    by_output = {}
+    for x, y in product(range(8), repeat=2):
+        pair_z = (x & 3) & (y & 3)
+        last_z = (x >> 2) & (y >> 2)
+        hist = Counter()
+        for (trits, n), (bits, k) in product(laws[pair_z].items(), tail[last_z].items()):
+            msg = tuple(pack_digits((a,), b) for a, b in zip(trits, bits))
+            check(decoded[msg] == (x & y))
+            hist[msg] += n*k
+        check(hist == by_output.setdefault(x & y, hist) and sum(hist.values()) == 324*256)
+    check(len(decoded) == 216 and len(by_output) == 8)
+    print("Signed odd packing: 216 legal triples, 64 inputs, high bits and exact laws")
+
+
+def signed_six(laws):
+    """Check the binary packing and each full input/reply multiplicity."""
+    def decode_six(a, b, c):
+        z = 0
+        for i in range(3):
+            z |= int(a % 3 == b % 3) << (2*i)
+            z |= int(a % 3 == c % 3) << (2*i + 1)
+            a, b, c = a // 3, b // 3, c // 3
+        check(a == b == c == 0)
+        return z
+
+    check({pack_digits(w) for w in product(range(3), repeat=3)} == set(range(27)))
+    check(3 * trit_width(3) == 15 and Fraction(6, 15) == Fraction(2, 5))
+    decoded = {t: decode_six(*t) for t in product(range(27), repeat=3)}
+    packed = {}
+    for z in range(64):
+        tables = [laws[(z >> (2*i)) & 3] for i in range(3)]
+        hist = Counter()
+        for terms in product(*(table.items() for table in tables)):
+            replies, weights = zip(*terms)
+            codes = tuple(map(pack_digits, zip(*replies)))
+            check(max(codes) < 32 and decoded[codes] == z)
+            hist[codes] += prod(weights)
+        check(sum(hist.values()) == 324**3)
+        packed[z] = hist
+    check(sum(map(len, packed.values())) == 27**3)
+    bins = 0
+    for x, y in product(range(64), repeat=2):
+        parts = [((x >> i) & 3) & ((y >> i) & 3) for i in (0, 2, 4)]
+        z = join(parts, (2, 2, 2))
+        check(z == (x & y) and all(decoded[t] == (x & y) for t in packed[z]))
+        bins += len(packed[z])
+    check(bins == 3176523)
+    print("Signed 6/15: 4096 inputs, %d bins, %d legal (5,5,5) triples" %
+          (bins, len(decoded)))
+
+
+def main():
+    signed = signed_block()
+    for s, t in ((2, 1), (3, 1), (3, 2), (4, 2), (5, 2), (5, 3)):
+        laws = signed_mds(s, t)
+        if (s, t) == (3, 1):
+            check(laws == signed)
+            signed_six(laws)
+    vector_tests()
+    scalar_and_table_tests(signed)
+    finite_tests()
+    print("PASS: signed MDS sharing, 6/15, fair-coin 6/17, one-client layers and finite bounds")
+
+
+if __name__ == "__main__":
     main()

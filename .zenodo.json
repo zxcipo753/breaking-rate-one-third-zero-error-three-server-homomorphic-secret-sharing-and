@@ -1,9 +1,9 @@
 {
-  "title": "Three-Server Homomorphic Secret Sharing of Bitwise AND above Rate 1/3 with Zero Error",
+  "title": "Exact Zero-Error Capacity and Strict Client Separation for Nonlinear Homomorphic Secret Sharing of Bitwise AND",
   "upload_type": "publication",
   "publication_type": "preprint",
   "publication_date": "2027-01-01",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "license": "cc-by-4.0",
   "access_right": "open",
   "creators": [
@@ -16,12 +16,25 @@
       "orcid": "0009-0008-3096-1669"
     }
   ],
-  "description": "<p>Three noncommunicating servers compute six bitwise ANDs with perfect single-server privacy, zero error and 17 fixed download bits. Two clients independently share their vectors. Each client processes two coordinates together so that one server can answer with one of three symbols. Packing three such symbols into five bits gives rate 6/17, with limiting rate 2/(4 + log₂ 3) ≈ 0.3581. The construction uses joint encoding within each vector and does not establish this rate for independently encoded single bits.</p><p>For two ANDs, five bits are impossible even with an arbitrary decoder. For three ANDs, eight bits are impossible when the decoder multiplies locally mapped replies in any group of order eight and relabels the product. The unrestricted eight-bit splits (3,3,2) and (4,2,2) are unresolved.</p>",
+  "description": "First released on 2027-01-01 (v1.0.0 DOI: 10.5281/zenodo.25873067, \"Three-Server Homomorphic Secret Sharing of Bitwise AND above Rate 1/3 with Zero Error\"). Version 1.1.0 establishes a general (s,t) unconditional nonlinear two-client converse, proves the exact zero-error capacity (1 - t/s)/log_2(3) across the entire linear-impossible regime 1 <= t < s <= 2t via F_{3^r} MDS secret sharing with prime-field sign randomization (achieving asymptotic rate 0.420620 and finite rate 6/15 for (3,1)), and proves strict two-client versus one-client capacity separation for all 1 <= t < s.\n\nTwo clients independently share binary vectors. Each server sees shares from both clients, and any t servers learn nothing about the inputs. With g = ceil((s - t)/t), the number of ANDs per downloaded bit is at most (1 - t/s)/log_2(1 + 2^(1/g)), even with unrestricted encoding and decoding. One client attains 1 - t/s. The signed construction uses independent single-bit encoders and reveals only the output to the decoder. For three servers and privacy against one, the capacity bounds round to 0.420620 and 0.524293. A separate construction uses only a bounded number of fair coins and XOR after unpacking. It computes six ANDs in 17 bits and has limiting rate 0.358104. Finite lower bounds cover arbitrary decoding for two ANDs and group decoding for three.",
   "keywords": [
     "homomorphic secret sharing",
     "bitwise AND",
+    "zero-error capacity",
     "download rate",
     "nonlinear decoding",
-    "zero-error computation"
+    "perfect privacy"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "10.5281/zenodo.25873067",
+      "relation": "isNewVersionOf",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "https://github.com/zxcipo753/breaking-rate-one-third-zero-error-three-server-homomorphic-secret-sharing-and",
+      "relation": "isSupplementedBy",
+      "scheme": "url"
+    }
   ]
 }
