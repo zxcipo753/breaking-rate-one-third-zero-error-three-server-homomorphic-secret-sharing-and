@@ -6,12 +6,260 @@ constructions are checked separately by counting views and reply tuples.
 All arithmetic uses integers or exact fractions from the standard library.
 """
 
+import os
+import re
+import stat
 from collections import Counter
 from fractions import Fraction
 from functools import lru_cache, reduce
+from hashlib import sha256
 from itertools import combinations, permutations, product
 from math import comb, prod
 from operator import or_
+from pathlib import Path
+
+
+# The release binds the reviewed text, not a TeX expansion of it. The program
+# digest covers this file with just its own 64 hex digits replaced by zeros.
+PROGRAM_SHA256 = "e662d7e75a74c781cb4853ecb6df58e830db25b5f54db3277a129eccf73135fc"
+TEX_SHA256 = "94c30eee7f894b35c37fb84a663c6cf81721ff57ff0a850640c62d2eb86333c9"
+PREAMBLE_SHA256 = "2ce3e340310b4f068964f94bf132e7ee95e22780789ebf2e08d15bfc43f7372f"
+SOURCE_CHECK_PREFIX = "Source integrity check failed"
+
+
+class SourceError(ValueError):
+    """An explicit rejection, also used by the negative controls."""
+
+
+def require_source(ok, reason):
+    if not ok:
+        raise SourceError(reason)
+
+
+def read_regular(path):
+    """Open one ordinary file, without following a final symlink."""
+    before = path.lstat()
+    require_source(stat.S_ISREG(before.st_mode) and before.st_mode & 0o444,
+                   "expected a readable regular file: " + path.name)
+
+    def opener(name, flags):
+        return os.open(name, flags | getattr(os, "O_NOFOLLOW", 0)
+                       | getattr(os, "O_NONBLOCK", 0))
+
+    with open(path, "rb", opener=opener) as stream:
+        current = os.fstat(stream.fileno())
+        require_source(stat.S_ISREG(current.st_mode) and os.path.samestat(before, current),
+                       "file changed during open: " + path.name)
+        return stream.read()
+
+
+def pin(raw, digest, name):
+    require_source(sha256(raw).hexdigest() == digest, name + " SHA-256 mismatch")
+
+
+def check_program(raw):
+    fields = list(re.finditer(rb'^PROGRAM_SHA256 = "([0-9a-f]{64})"$', raw, re.M))
+    require_source(len(fields) == 1, "expected one PROGRAM_SHA256 field")
+    start, end = fields[0].span(1)
+    require_source(raw[start:end] == PROGRAM_SHA256.encode("ascii"), "PROGRAM_SHA256 field")
+    pin(raw[:start] + b"0" * 64 + raw[end:], PROGRAM_SHA256, "PROGRAM_SHA256")
+
+
+# Only literal commands of this manuscript are admitted after the preamble.
+# This scanner is deliberately not a general TeX parser or a sandbox.
+WORDS = frozenset(b"""
+AND Aut Cb Cone Ctwo Dl E F Field Pr Theta V alpha appendix approx backslash
+begin beta bibitem big bigcup bigl bigoplus bigr binom bits bmod bottomrule
+boxed cap cdot ceil chi cite cup displaystyle downarrow ell emph end eqref frac
+ge href in ind infty item kappa kern label lambda langle lceil ldots le lfloor
+lim log lor maketitle mapsto mathbin mathcal mathrm mathsf max mid midrule min
+ne newblock nopagebreak notin ones oplus paragraph pi pmod prod qquad quad
+rangle rceil ref rfloor section setminus sigma small sqrt subsection subseteq
+substack sum supseteq texorpdfstring text texttt tfrac times to toprule
+triangle varnothing wt
+""".split())
+SYMBOLS = frozenset(bytes((c,)) for c in b" #(),[\\]_{}")
+STATEMENTS = frozenset(b"theorem proposition lemma corollary".split())
+ENVIRONMENTS = STATEMENTS | frozenset(b"""
+document abstract samepage center tabular equation aligned align* proof array
+enumerate thebibliography
+""".split())
+CONTROL = re.compile(rb"\\([A-Za-z]+|[^A-Za-z\n])")
+ENV_NAME = re.compile(rb"\{([A-Za-z]+\*?)\}")
+LABEL_NAME = re.compile(rb"\{[a-z]+:[a-z]+\}")
+
+
+def check_bytes(raw):
+    require_source(raw and not re.search(rb"[^\x20-\x7e\n]", raw), "empty or non-ASCII source")
+    require_source(b"^^" not in raw and br"\catcode" not in raw, "forbidden raw TeX syntax")
+    # No comments are needed. Never discard text after a percent sign.
+    require_source(b"%" not in raw, "unexpected percent sign")
+
+
+def scan_body(body):
+    """Read maximal control words, single control symbols and nested blocks."""
+    stack, blocks, labels = [], [], []
+
+    def close(kind, end):
+        require_source(stack and stack[-1][0] == kind, "mismatched delimiter or environment")
+        _, start = stack.pop()
+        if kind not in (b"{", b"("):
+            blocks.append((start, kind, body[start:end]))
+
+    pos = 0
+    while pos < len(body):
+        start = pos
+        c = body[pos:pos + 1]
+        pos += 1
+        if c == b"{":
+            stack.append((c, start))
+        elif c == b"}":
+            close(b"{", pos)
+        elif c == b"\\":
+            token = CONTROL.match(body, start)
+            require_source(token, "dangling escape")
+            cmd, pos = token[1], token.end()
+            require_source(cmd in WORDS or cmd in SYMBOLS, "unreviewed control sequence")
+            if cmd in (b"begin", b"end"):
+                env = ENV_NAME.match(body, pos)
+                require_source(env and env[1] in ENVIRONMENTS, "unreviewed environment")
+                kind, pos = env[1], env.end()
+                if cmd == b"begin":
+                    stack.append((kind, start))
+                else:
+                    close(kind, pos)
+            elif cmd == b"label":
+                name = LABEL_NAME.match(body, pos)
+                require_source(name, "nonliteral label")
+                pos = name.end()
+                labels.append(body[start:pos])
+            elif cmd in (b"(", b"["):
+                stack.append((cmd, start))
+            elif cmd in (b")", b"]"):
+                close(b"(" if cmd == b")" else b"[", pos)
+        elif c in (b"#", b"$"):
+            raise SourceError("unexpected parameter or math shift")
+    require_source(not stack, "unclosed delimiter or environment")
+    return sorted(blocks), labels
+
+
+def pin_list(parts, count, digest, name):
+    # Length prefixes bind all byte boundaries, even for nested displays.
+    require_source(len(parts) == count, name + " count")
+    framed = b"".join(len(p).to_bytes(8, "big") + p for p in parts)
+    pin(framed, digest, name)
+
+
+def check_manuscript(raw):
+    check_bytes(raw)
+    begin = br"\begin{document}"
+    i = raw.find(begin)
+    require_source(i > 0 and raw.count(begin) == 1, "missing or repeated document")
+    pin(raw[:i], PREAMBLE_SHA256, "preamble")
+    body = raw[i:]
+    blocks, labels = scan_body(body)
+
+    def select(kinds):
+        return [part for _, kind, part in blocks if kind in kinds]
+
+    require_source(select({b"document"}) == [body[:-1]] and body.endswith(b"\n"),
+                   "document boundary")
+    # These first three fingerprints were computed from the original locked
+    # units in source order. Equations 1, 2, 9 and 14 also occur in statements.
+    pin_list(select(STATEMENTS), 12,
+             "bf271aabb0c0d43ca97c74a736623c5d7f6e04193ad11cab236870f46e6523c1",
+             "statements")
+    pin_list(select({b"equation"}), 19,
+             "be441212fb31b9956a184d9ccb8e9fdf4de5701824d5a7f5a08ae10097709884",
+             "numbered equations")
+    pin_list(labels, 48,
+             "e8c37e59ff70474107440c44a4d6a3c0ee587bfad9569dc4027ed52cefb1b759",
+             "ordered labels")
+    pin_list(select({b"proof"}), 12,
+             "69e56aa162076fce1baa478b775029b9f4820e5fcc0936f986ba6a23b0d79349",
+             "proofs")
+    pin_list(select({b"[", b"align*"}), 53,
+             "53118a43c0ccf67c9f1de0353e52f7ebf8de4c7be4e1394f8bf7218c26960b8d",
+             "unnumbered displays")
+    pin_list(select({b"tabular"}), 5,
+             "b8dd65e0fe32363e614564e3b15edaa03bab3ef76938bac7314c8c846a3b8a87",
+             "tables")
+
+    # Bind the model and the attribution passages independently of the full file.
+    def passage(first, after):
+        start = body.find(first)
+        end = body.find(after, start)
+        require_source(0 <= start < end, "missing passage boundary")
+        return body[start:end]
+
+    pin(passage(b"Fix integers ", b"\n" + br"\subsection{Main results}"),
+        "c5dc826e2d1346118e96c746d54e5de73d039c1bd009ad87465a40cb12a22947", "model")
+    pin(passage(b"In the rest of the main text", b"\n" + br"\begin{theorem}[Small downloads]"),
+        "6e05d737ffd454b381fc30a87a45ec86d0e9d12fbb9b08278b9df9a9163e42be", "group scope")
+    pin(passage(br"\subsection{Relation to earlier work}", br"\section{Why independent clients cost more}"),
+        "50b72a0cde95919bccf408635a6fad8567d3a048775bcbce7de39f5426308150", "prior work")
+    refs = select({b"thebibliography"})
+    require_source(len(refs) == 1, "expected one bibliography")
+    pin(refs[0], "cbdc22ac44a29b7684743ba15aa43097288458e62ae8e5729b1c051e1aa888bb",
+        "references")
+    require_source(body.count(br"]{BGILT}") == 4
+                   and body.count(br"\cite[Lemma~3]{FIKW}") == 2
+                   and body.count(br"\cite[Section~2.2]{FIKW}") == 4,
+                   "sampling, cut or sharing attribution")
+    require_source(body.count(b"the decoded outputs") == 2 and b"replies may vary" in body,
+                   "decoded outputs and replies")
+    scopes = select({b"samepage"})
+    require_source(len(scopes) == 2 and all(
+        b"two clients" in block and b"independent private" in block
+        and br"\nopagebreak[4]" + b"\n" + marker in block
+        for block, marker in zip(scopes, (br"\begin{theorem}", br"\begin{proposition}"))),
+        "independent-client scope")
+    pin(raw, TEX_SHA256, "main.tex")
+
+
+def source_self_tests():
+    def reject(test, data):
+        try:
+            test(data)
+        except SourceError:
+            return
+        raise SourceError("negative control accepted")
+
+    def syntax(data):
+        check_bytes(data)
+        scan_body(data)
+
+    good = b"catcode \\(x\\) \\#\n"
+    syntax(good)
+    syntax(br"\[\begin{aligned}x&=\frac{1}{2}\end{aligned}\]")
+    for bad in (
+        br"\catcode65=11", br"\catcode 92 = 12", br"\catcode`\@=11",
+        br"\global\catcode37=12", br"^^5ccatcode", br"\c^^61tcode", br"\catcodeX",
+        br"\let\foo\catcode", br"\let\foo\relax", br"\csname catcode\endcsname",
+        br"\makeatletter", br"\ExplSyntaxOn", br"\input{file}", br"\def\x{a}",
+        br"\scantokens{}", br"\endlinechar=0", br"%\catcode65=11", br"%^^5c",
+        br"\begin{filecontents}", br"\begin{proof}\end{lemma}", br"\(a\]",
+        b"{", b"}", b"\x00", b"\x80", b"\r\n", b"\t", b"\\", b"",
+    ):
+        reject(syntax, bad)
+    fixture = "14c54e4ec1685430e2b0ae1b9e0e127d563454a6aa34105bb6b81d17e5d702b9"
+
+    def fingerprint(data):
+        pin(data, fixture, "test fixture")
+
+    fingerprint(good)
+    syntax(b" " + good)
+    reject(fingerprint, b" " + good)
+
+
+def preflight():
+    try:
+        here = Path(__file__).absolute()
+        check_program(read_regular(here))
+        source_self_tests()
+        check_manuscript(read_regular(here.with_name("main.tex")))
+    except (OSError, SourceError) as exc:
+        raise SystemExit(SOURCE_CHECK_PREFIX + ": " + str(exc)) from None
 
 
 def check(condition, *context):
@@ -1552,8 +1800,31 @@ def signed_six(laws):
           (bins, len(decoded)))
 
 
+def check_scope_examples(signed):
+    """Check the small examples that distinguish the privacy hypotheses."""
+    for x, y in product(range(2), repeat=2):
+        z = x & y
+        # Two senders with private common randomness. Equality detects AND.
+        replies = Counter(((u + a * (1 - x)) % 3, (u + a * (y - 1)) % 3)
+                          for u, a in product(range(3), (1, 2)))
+        expected = {(i, j): 1 + z for i, j in product(range(3), repeat=2)
+                    if (i == j) == bool(z)}
+        check(replies == expected)
+        # A joint holder at (2,1) can use affine reconstruction.
+        pair = [(u, u ^ z) for u in range(2)]
+        check(all((a ^ b) == z for a, b in pair))
+        check(all(sorted(side) == [0, 1] for side in zip(*pair)))
+
+    # At x=00 the two-gate block can change replies while keeping output 00.
+    for y, triple in ((0, (0, 2, 2)), (1, (0, 1, 2))):
+        check(triple == (0, 2 - (y & 1), 2 - (y >> 1)))  # zero masks, positive signs
+        check(signed[0][triple] > 0)
+
+
 def main():
+    preflight()
     signed = signed_block()
+    check_scope_examples(signed)
     for s, t in ((2, 1), (3, 1), (3, 2), (4, 2), (5, 2), (5, 3)):
         laws = signed_mds(s, t)
         if (s, t) == (3, 1):

@@ -3,7 +3,8 @@
   "upload_type": "publication",
   "publication_type": "preprint",
   "publication_date": "2027-01-01",
-  "version": "1.1.0",
+  "version": "1.1.1",
+  "language": "eng",
   "license": "cc-by-4.0",
   "access_right": "open",
   "creators": [
@@ -16,25 +17,35 @@
       "orcid": "0009-0008-3096-1669"
     }
   ],
-  "description": "First released on 2027-01-01 (v1.0.0 DOI: 10.5281/zenodo.25873067, \"Three-Server Homomorphic Secret Sharing of Bitwise AND above Rate 1/3 with Zero Error\"). Version 1.1.0 establishes a general (s,t) unconditional nonlinear two-client converse, proves the exact zero-error capacity (1 - t/s)/log_2(3) across the entire linear-impossible regime 1 <= t < s <= 2t via F_{3^r} MDS secret sharing with prime-field sign randomization (achieving asymptotic rate 0.420620 and finite rate 6/15 for (3,1)), and proves strict two-client versus one-client capacity separation for all 1 <= t < s.\n\nTwo clients independently share binary vectors. Each server sees shares from both clients, and any t servers learn nothing about the inputs. With g = ceil((s - t)/t), the number of ANDs per downloaded bit is at most (1 - t/s)/log_2(1 + 2^(1/g)), even with unrestricted encoding and decoding. One client attains 1 - t/s. The signed construction uses independent single-bit encoders and reveals only the output to the decoder. For three servers and privacy against one, the capacity bounds round to 0.420620 and 0.524293. A separate construction uses only a bounded number of fair coins and XOR after unpacking. It computes six ANDs in 17 bits and has limiting rate 0.358104. Finite lower bounds cover arbitrary decoding for two ANDs and group decoding for three.",
+  "contributors": [
+    {
+      "name": "Peng, Qian",
+      "type": "ContactPerson",
+      "orcid": "0009-0009-2486-2485"
+    }
+  ],
+  "description": "First released on 2027-01-01 (v1 DOI: 10.5281/zenodo.25873067, under the original title \"Three-Server Homomorphic Secret Sharing of Bitwise AND above Rate 1/3 with Zero Error\"). Version 1.1.0 (DOI: 10.5281/zenodo.25878490) added the comparison with a joint holder, the matching high-privacy capacity, and independent single-bit constructions; version 1.1.1 adds a companion Lean 4 formalization of the twelve numbered results.\n\nFor every 1 ≤ t < s, when two clients independently share binary vectors with s noncommunicating servers under perfect t-privacy, we bound the zero-error download rate for bitwise AND by (1 − t/s)/log₂(1 + 2^(1/g)), where g = ceil((s − t)/t). This holds even for arbitrary nonlinear encoders, server functions, and decoders that may learn more than the output, establishing a strict separation below the one-client capacity 1 − t/s. In the reverse direction, independent single-bit encoders with signed prime-field masking attain a limiting rate of (1 − t/s)/log₂ 3 with a transcript simulable from the output, yielding the exact two-client capacity whenever 1 ≤ t < s ≤ 2t. At (s, t) = (3, 1), the lower and upper bounds round to 0.420620 and 0.524293, with six ANDs achieved in 15 bits via signed ternary sharing or 17 bits via bounded fair coins and XOR after unpacking; we also prove finite lower bounds of six bits for two ANDs under arbitrary decoding and nine bits for three ANDs under decoding in any group of order eight.\n\nQian Peng is the corresponding author (qianpeng@student.unimelb.edu.au). The manuscript is licensed under CC BY 4.0; the MIT License covers verify.py and the companion Lean 4 library.",
+  "notes": "Version 1.1.1 adds a companion Lean 4 formalization of the numbered results, clarifies the hypotheses behind the three-party communication bound, and distinguishes decoded outputs from individual replies. The numbered results of version 1.1.0 remain unchanged.",
   "keywords": [
     "homomorphic secret sharing",
     "bitwise AND",
     "zero-error capacity",
     "download rate",
     "nonlinear decoding",
-    "perfect privacy"
+    "perfect privacy",
+    "Lean 4"
   ],
   "related_identifiers": [
     {
-      "identifier": "10.5281/zenodo.25873067",
+      "identifier": "10.5281/zenodo.25878490",
       "relation": "isNewVersionOf",
       "scheme": "doi"
     },
     {
       "identifier": "https://github.com/zxcipo753/breaking-rate-one-third-zero-error-three-server-homomorphic-secret-sharing-and",
       "relation": "isSupplementedBy",
-      "scheme": "url"
+      "scheme": "url",
+      "resource_type": "software"
     }
   ]
 }

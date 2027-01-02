@@ -39,44 +39,46 @@
 \newcommand{\wt}{\operatorname{wt}}
 
 \title{Exact Zero-Error Capacity and Strict Client Separation for Nonlinear Homomorphic Secret Sharing of Bitwise AND}
-\author{Qian Peng\thanks{Corresponding author. Email: \texttt{qianpeng@student.unimelb.edu.au}.}
+\author{Qian Peng\thanks{Corresponding author. \href{mailto:qianpeng@student.unimelb.edu.au}{qianpeng@student.unimelb.edu.au}.}
 \and Peiwei Wu}
-\date{2027-01-01}
+\date{January 1, 2027}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-Two clients independently share binary vectors among \(s\) servers.
-Each server sees shares from both clients. Any \(t\) servers learn
-nothing about the inputs, and a decoder must recover their bitwise AND
-without error. We prove that the number of ANDs per downloaded bit is
-at most \((1-t/s)/\log_2(1+2^{1/g})\), where
-\(g=\lceil(s-t)/t\rceil\), even for arbitrary nonlinear sharing,
-evaluation and decoding. This separates two clients from the one-client
-capacity \(1-t/s\) for every \(1\le t<s\).
-The proof compares the same set of second inputs at two first
-inputs. One choice distinguishes every member of the set, while
-the other gives a constant output.
-Combining linear sharing over a ternary extension field with independent
-random signs on its prime-field coordinates gives rate
-\((1-t/s)/\log_2 3\). This is the exact capacity for \(s\le 2t\),
-even with independent encoders for individual bits and a transcript
-simulable from the output. For three servers and privacy against one,
-the construction computes six ANDs in 15 fixed bits and has limiting
-rate \(0.420620\) to six places. We also give a construction using
-only bounded fair coins and XOR after unpacking, and prove finite
-lower bounds for two and three ANDs.
+A single client can compute the bitwise AND of two vectors before
+sharing the result. How much more must a decoder download when
+two clients share the vectors independently? Suppose each of
+\(s\) servers receives shares from both clients and any \(t\)
+servers learn nothing about the inputs.
+For every \(1\le t<s\), we bound the zero-error rate in ANDs per
+downloaded bit by \((1-t/s)/\log_2(1+2^{1/g})\), where
+\(g=\lceil(s-t)/t\rceil\). This is strictly below the one-client
+capacity \(1-t/s\), even with arbitrary nonlinear operations and a
+decoder allowed to learn more than the AND.
+
+With the first vector set to all ones, decoding distinguishes every
+second vector. Changing the first vector makes the output constant on
+a large subset. We compare each private group's entire reply map on
+that subset. In the other direction, independent signs on prime-field
+coordinates of a ternary sharing give rate \((1-t/s)/\log_2 3\).
+This is the exact capacity for \(1\le t<s\le2t\), even with separate
+encoders for individual bits and a transcript simulable from the output.
+For three servers and privacy against one, we achieve six ANDs in
+15 bits, or 17 bits using only bounded fair coins and XOR after
+unpacking. We prove finite lower bounds for two ANDs with arbitrary
+decoding and for three with decoding in a group of order eight.
 \end{abstract}
 
 \section{The client boundary}
 
-A single holder of two vectors can form their AND and privately
-distribute the result. If the vectors belong to different clients,
-each server can still combine shares of both vectors. How much does
-independence at the point of sharing cost, even when the servers and
-decoder may compute arbitrary functions? We measure this cost by
-download in homomorphic secret sharing (HSS).
+When one client holds both vectors, it can share their AND in place
+of the two operands. Separate clients have to leave the multiplication
+to the servers and the decoder. Each server still sees shares from both
+clients. Can it use that access to make up for the lost preprocessing?
+In homomorphic secret sharing (HSS), we show that the answer is no at
+every privacy threshold.
 
 \subsection{Model and rates}
 
@@ -143,6 +145,9 @@ server functions and decoders. In particular,
 \]
 \end{theorem}
 
+\begin{samepage}
+The affine obstruction and the linear rate comparison below concern
+two clients with independent private tapes.\nopagebreak[4]
 \begin{theorem}[Achievability and exact capacity]\label{thm:exact}
 For every \(1\le t<s\), independent single-bit encoders achieve limiting
 rate \((1-t/s)/\log_2 3\) with zero error, perfect \(t\)-privacy and
@@ -155,6 +160,7 @@ In this range even one AND is impossible with binary affine
 reconstruction. For \(s=2t+1\) the achieved rate exceeds the optimal
 binary linear rate by a factor \((t+1)/\log_2 3=\Theta(t)\).
 \end{theorem}
+\end{samepage}
 
 \begin{center}
 \begin{tabular}{@{}cccc@{}}
@@ -190,34 +196,61 @@ Fair coins, XOR & \((5,6,6)\)& \(6/17\approx0.352941\)
 \bottomrule
 \end{tabular}
 \end{center}
-Both rows permit separate encoders for individual bits. Only the second
-uses a bounded number of fair bits without any uniform trit draws.
+Both rows allow independent single-bit encoders. The second needs
+only a bounded number of fair bits. The first uses uniform trits.
+The optimal cost for six gates remains open.
+
+Section~\ref{sec:converse} counts the decoder cells forced by
+independent sharing. Section~\ref{sec:one} completes the proof of
+Theorem~\ref{thm:upper} by attaining the one-client bound.
+In characteristic three the same sharing rule gives the matching
+two-client construction for \(s\le2t\) in Section~\ref{sec:signed}.
+Section~\ref{sec:binary} shows how to beat \(1/3\) at \((3,1)\)
+using only fair coins. Sections~\ref{sec:lower}--\ref{sec:groups}
+treat small blocks, and Section~\ref{sec:verification} identifies
+which finite bounds require exhaustive computation.
 
 \subsection{Relation to earlier work}
 
-\paragraph{HSS.}
-Fosli, Ishai, Kolobov and Wootters (FIKW)~\cite{FIKW} ask about
-zero-error improvement over \(1/3\) for three-server AND in
-Section~1.1.3 of the full version. Their Definition~2 uses separately
-shared scalar instances. Corollary~6 and Remark~11 give a comparison
-rate of about \(0.376\) with exponentially small failure probability.
-The signed construction here exceeds that rate with zero error.
-Definition~14 and Proposition~4 discuss symmetric privacy of output
-shares. Our transcript guarantee is stated for each fixed query.
+Can three servers compute AND at a rate above \(1/3\) with
+zero error? Fosli, Ishai, Kolobov and Wootters
+(FIKW) ask this in their full paper~\cite[Section~1.1.3]{FIKW}.
+Their Definition~2 shares the scalar inputs separately. Both rows
+above meet this requirement. With exponentially small failure
+probability, their Corollary~6 and Remark~11 give a rate of about
+\(0.376\) for a particular compression method. The signed scheme
+exceeds that comparison already at six gates. Both fair-coin rates
+lie between \(1/3\) and \(0.376\). For symmetric privacy of
+output shares see their Definition~14 and Proposition~4. Our
+simulation guarantee concerns one fixed public query.
 
-Our achievability argument combines the degree-one linear HSS method
-of FIKW~\cite[Theorem~3]{FIKW} with the equality randomization of
-Feige, Kilian and Naor~\cite[Appendix~B]{FKN} and
-Zhao and Sun~\cite[Section~4.2, Example~7 and Remark~4]{ZS}.
-We use an extension field for the number of servers and independent
-prime-field multipliers for the individual tests. The linear benchmark
-for degree two is \(1-2t/s\) when positive, in the setting of linear
-HSS studied by FIKW and Blackwell and Wootters~\cite{FIKW,BW,BWtrade}.
-Section~\ref{sec:linear} gives a direct bound even allowing arbitrary
-input sharing in our model.
+The signed scheme combines degree-one linear HSS~\cite[Theorem~3]{FIKW}
+with the equality test described below. FIKW~\cite[Section~2.2]{FIKW}
+review two sharing methods used here. Franklin--Yung packing lets
+one field symbol carry several tests. The replicated (CNF) sharing
+of Ito, Saito and Nishizeki lets a server multiply pieces of the
+two inputs locally. To compress one reply with fair coins, we
+give the helpers additional shares of products of masks belonging
+to a single scalar encoder.
+For degree two the linear rate benchmark is \(1-2t/s\) when
+positive, in the setting studied by FIKW and by Blackwell and
+Wootters~\cite{FIKW,BW,BWtrade}. Section~\ref{sec:linear} gives
+a direct upper bound for binary affine reconstruction even with
+arbitrary private encoders.
 
-\paragraph{The three-party constant.}
-There is a precise numerical precedent for \((s,t)=(2,1)\).
+Jia and Jafar~\cite[Section~2, (2)--(10), Theorem~2 and
+Corollary~2]{JJ} also encode the operands separately and treat the
+Hadamard product. Their rate divides the entropy of the desired
+result by the average download in field symbols as the field grows.
+In their additive recovery method~\cite[Section~5.4.1]{JJ}, the
+relative cost of indicating which operands vanish tends to zero.
+For binary AND, a zero indicator for each input bit costs as much
+as the bit itself. Setting the field size to two in that limit
+therefore gives no binary capacity formula. Here the target stays
+binary and each server has a fixed bit budget, even when it packs
+several tests into one extension-field symbol.
+
+\paragraph{What the three-party bound implies.}
 In the minimal three-party model, Alice holds \(x\), Bob holds \(y\),
 and Charlie receives their messages. In the private simultaneous
 messages (PSM) formulation the senders share randomness hidden from
@@ -227,34 +260,57 @@ independent uniform sign \(\sigma\), they can send
              u+\sigma(1-x),\qquad u+\sigma(y-1)
              \quad\text{in }\Field_3 .
 \]
-Equality means AND one. Otherwise the pair is uniform on distinct
-trits. The equality method appears in Feige--Kilian--Naor
-(1994, Appendix~B)~\cite{FKN}. Data--Prabhakaran--Prabhakaran
-(CRYPTO 2014, IEEE Transactions on Information Theory 2016,
-Theorem~11)~\cite{DPP} give the secure-computation lower bound.
-Zhao--Sun (arXiv:2001.00539, Section~4.2, Example~7 and Remark~4)%
-~\cite{ZS} discuss the construction and optimality for AND.
-Together these results already give the constant
-\(1/(2\log_2 3)\approx0.315465\) when counting the two messages
-to Charlie, with separate block packing and no charge for establishing
-the senders' randomness.
+Equality means AND one. Otherwise the pair is uniform on the six
+ordered pairs of distinct trits. Zhao and Sun~\cite[Section~4.2,
+Example~7 and Remark~4]{ZS} trace this construction to
+Feige, Kilian and Naor~\cite[Appendix~B]{FKN} and discuss its
+optimality. The communication lower bound goes back to
+CRYPTO 2014~\cite{DPP14}. The journal paper of Data, Prabhakaran
+and Prabhakaran~\cite[Remark~1 and Theorem~11]{DPP16} gives
+\(\log_2 3\) bits per gate as a lower bound on each link to
+Charlie under a full-support input law. Packing the
+two strings of trits separately thus gives the known optimal rate
+\(1/(2\log_2 3)\approx0.315465\) when only these links are charged.
 
-Here the clients have independent coins, and \emph{each} server may
-hold shares of \emph{both} clients simultaneously. Its reply may depend
-on both shares. Even the two-server decoder need not obtain a private
-transcript for our upper bound to hold. A lower bound for two senders
-each seeing just its own input does not imply this HSS converse.
-Our contribution is the general nonlinear HSS converse, its matching
-capacity throughout \(t<s\le2t\), and strict separation from one client
-at every threshold.
+There is a corresponding HSS bound under two additional hypotheses.
+Suppose \(s\le2t\) and the replies have output-only transcript privacy.
+We combine the three-party bound with the reverse sampling and
+grouping argument of Boyle, Gilboa, Ishai, Lin and
+Tessaro~\cite[Section~4.1, Proposition~9 and its extensions]{BGILT}.
+For any \(t\)-set \(A\), both \(A\) and \(B=A^c\) are private.
+Draw \(Y_A\) and \(X_B\) independently from their input-independent
+marginals. Complete \(Y_A\) conditionally for each \(y\) and \(X_B\)
+conditionally for each \(x\), keeping the families independent.
+The replies on \(A\) now form a map \(a(x)\), those on \(B\) a map
+\(b(y)\). At every input pair the two values have the original joint law.
 
-\paragraph{Finite questions.}
-The fair-coin vector scheme and finite three-server bounds of the
-earlier version~\cite{PW} are included with their proofs.
-Section~\ref{sec:binary} also gives independent scalar encoders and a
-threshold extension. Sections~\ref{sec:lower}--\ref{sec:groups}
-separate unrestricted decoding at length two from group decoding at
-length three. Neither finite result asserts optimality at length six.
+Before receiving the inputs, Alice samples these two finite random
+maps and sends them to Bob on their uncharged private link. Only the
+senders in this derived protocol share the maps. Alice sends \(a(x)\)
+and Bob sends \(b(y)\) to Charlie. Neither sender learns anything
+about the other's input. Charlie decodes the AND, and by the extra
+privacy assumption his view can be simulated from it. Take independent
+copies of a full-support law on a pair of bits, one per gate. The direct-sum bound
+in~\cite[Remark~1 and Theorem~11]{DPP16} gives
+\(\sum_{i\in B}d_i\ge H(M_B)\ge\ell\log_2 3\) on Bob's link.
+Averaging over \(A\) gives \(R\le(1-t/s)/\log_2 3\).
+
+Server privacy alone permits the decoder to learn more. For example,
+the first client could append a fresh threshold sharing of \(x\) and
+have the servers forward it. The decoder could then recover \(x\)
+as well, so the simulation step would fail. When \(s>2t\), the
+complement \(B\) may itself be too large to be private. Ordinary
+one-way communication gives only \(\ell\) bits, since sending the
+operand suffices and the other operand can be all ones.
+Our converse instead compares the marginal laws of entire reply
+maps, one private group at a time.
+
+For the finite bounds we use the same sampling method on both
+input axes. We also include self-contained proofs of the
+paired-vector fair-coin construction and the finite three-server
+bounds. The independent scalar construction
+also works at \(s=2t+1\), where one server compresses its reply
+and the other \(2t\) servers cancel the corrections.
 
 \section{Why independent clients cost more}\label{sec:converse}
 
@@ -266,9 +322,13 @@ range over the same set
 \[
  F_z=\{y\in\V:z\AND y=z\},\qquad |F_z|=2^{\ell-\wt(z)} .
 \]
-With \(x=\ones\) the answers on \(F_z\) are all distinct. With \(x=z\)
-all answers are identical. The key is to compare what each group
-sends across the \emph{entire} set in these experiments.
+For \(x=\ones\), the decoded outputs on \(F_z\) are all distinct.
+For \(x=z\), the decoded outputs all equal \(z\), although the
+replies may vary. For example, in~\eqref{eq:trits}, the triples
+\((0,2,2)\) and \((0,1,2)\) both decode to \(00\) when \(x=00\).
+We adapt the reverse sampling of
+Boyle et al.~\cite[Section~4.1]{BGILT} to compare each group's
+entire reply map on \(F_z\).
 
 \begin{lemma}[A family of replies]\label{lem:family}
 At any fixed \(x\) we can realize the replies for all \(y\in\V\) as
@@ -294,6 +354,13 @@ can depend on \(x\).
 \end{proof}
 
 \subsection{Counting decoder cells}
+
+At \(x=\ones\), the joint image of \(F_z\) must be large enough
+to distinguish all its members. At \(x=z\), every resulting
+tuple must occupy a cell labeled \(z\) for the realized reply on
+\(A\). The sum of the individual image sizes connects these two
+requirements because its expectation uses only the separate
+marginal laws.
 
 For fixed \(a\) let \(N_z(a)\) count tuples from the remaining reply
 alphabets that the decoder labels \(z\). Let \(b_i\) bound the number
@@ -338,8 +405,10 @@ This proves the two-client part of Theorem~\ref{thm:upper}.
 
 \subsection{An entropy refinement}\label{sec:entropy}
 
-In fact the left side of~\eqref{eq:average} can use individual
-message entropies in place of lengths. We use Shannon entropy in bits,
+The counting proof is complete. Its ceiling in~\eqref{eq:fibercount}
+will be lost if we replace alphabet sizes by entropies, but the rate
+bound~\eqref{eq:average} still holds with individual message entropies
+in place of lengths. We use Shannon entropy in bits,
 \(H(U)=-\sum_{u:\Pr[U=u]>0}\Pr[U=u]\log_2\Pr[U=u]\).
 For a fixed function \(p\)
 write \(h_z(p)=H(p(U_z))\) where \(U_z\) is uniform on \(F_z\).
@@ -370,9 +439,12 @@ is input independent, so the same averaging over \(A\) applies.
 
 \subsection{A polynomial mask and data in separate positions}
 
-We use the following linear sharing rule twice, in different
-characteristics. Let \(k=s-t\), let \(K=\Field_q\) with \(q\ge s\),
-and choose distinct \(a_1,\ldots,a_s\in K\). For
+The one-client scheme packs binary outputs. The two-client scheme
+will pack counts modulo three. Both use the same polynomial mask,
+a form of the packing reviewed in~\cite[Section~2.2]{FIKW}.
+Keeping the first \(t\) positions free of data will let the decoder
+recover the mask directly. Let \(k=s-t\), let \(K=\Field_q\) with
+\(q\ge s\), and choose distinct \(a_1,\ldots,a_s\in K\). For
 \(c=(c_0,\ldots,c_{t-1})\in K^t\) write
 \[
  P_c(T)=\sum_{j=0}^{t-1} c_j T^j,\qquad
@@ -417,6 +489,10 @@ of nonzero elements. This field has dimension \(r\) over \(\Field_p\).
 We fix a public basis whenever coordinates are needed.
 
 \subsection{Capacity with joint preprocessing}
+
+FIKW~\cite[Lemma~3]{FIKW} give the ordinary download cut for a
+surjective output. Here fixing one input to \(\ones\)
+makes the AND surjective. We give the argument for fixed bit lengths.
 
 \begin{proof}[Completion of the proof of Theorem~\ref{thm:upper}]
 For a single client, fix any \(t\) servers \(A\). Set \(x=\ones\)
@@ -473,7 +549,7 @@ A decoder only needs to know whether this count vanishes. We first
 show how to hide the distinction between one and two in a single
 pair of gates. Then we place many such tests in one field symbol.
 
-\subsection{Two tests in three trits}\label{sec:smallternary}
+\subsection{\texorpdfstring{T\kern0.04em wo}{Two} gates in three trits}\label{sec:smallternary}
 
 Take \((s,t)=(3,1)\). Index the two gates by \(j=0,1\).
 Each of the four scalar encoders, holding bit \(b\) at gate \(j\),
@@ -521,7 +597,7 @@ by three. Invalid codes may be assigned any output. Hence
 In particular \(3^3=27\) fits in five bits per server. The six-gate
 rate \(6/15=0.400000\) already exceeds \(0.376\).
 
-\paragraph{Decoding structure.}
+Why does local XOR recoding fail for this equality test?
 Every trit triple occurs on some input, by the simulator.
 Suppose an injective encoding of the output were the XOR of three
 locally recoded replies. Fix \(B=C=b\). Both choices \(A\ne b\) give the
@@ -533,6 +609,10 @@ XOR after local unpacking.
 
 \subsection{All server counts and thresholds}\label{sec:extension}
 
+The field extension supplies enough distinct evaluation points for
+the servers. Each gate still occupies one prime-field coordinate
+and gets its own sign. In particular, the extension changes neither
+the input alphabet nor the fixed binary download convention.
 Choose \(r\ge1\) so that \(3^r\ge s\), put \(K=\Field_{3^r}\),
 and fix a basis \(\beta_0,\ldots,\beta_{r-1}\) over \(\Field_3\).
 There are \(k=s-t\) data slots. A block contains \(L=rk\) gates,
@@ -573,7 +653,7 @@ This holds simultaneously on all coordinates for every tape.
 Applying the same interpolation separately to the uploaded shares
 recovers each input bit.
 
-\paragraph{Two privacy statements.}
+\paragraph{Coalition views and transcript privacy.}
 Fix a coalition of at most \(t\) servers and condition on all signs.
 For each bit, the shares observed by this coalition are uniform by
 Lemma~\ref{lem:mask}, and they are independent across bits. The signs
@@ -632,12 +712,20 @@ base-\(p\) digits at each server costs \(\ceil{rm\log_2 p}\) bits.
 
 \subsection{Where linear reconstruction fails}\label{sec:linear}
 
+Reverse sampling~\cite[Section~4.1, Proposition~9]{BGILT} makes the
+contributions of two private groups cancel in a four-corner sum.
+For attainment we use replicated CNF sharing~\cite[Section~2.2]{FIKW}.
+
+\begin{samepage}
+Throughout this subsection the two clients use independent private
+tapes, with zero error and perfect \(t\)-privacy as in Section~1.1.\nopagebreak[4]
 \begin{proposition}\label{prop:cuts}
 Suppose that after an invertible relabeling \(P\) of the output,
 reconstruction is binary affine in the fixed reply bits. If \(s\le2t\)
 no positive length is possible. If \(s>2t\) the rate is at most
 \(1-2t/s\). The latter bound is attained at \(s=2t+1\).
 \end{proposition}
+\end{samepage}
 \begin{proof}
 Take disjoint sets \(A,B\) of size at most \(t\), with union of size
 \(\min(s,2t)\), and put \(J=[s]\setminus(A\cup B)\).
@@ -736,8 +824,10 @@ are bijective, giving uniform views. Independence across bits proves
 privacy of the complete server views. Adding the three pieces
 \(p_i,q_i,r_i\) recovers the input.
 
-\paragraph{Creating a three-symbol reply.}
-Server 1 computes
+The usual three-piece expansion would give server 1 the two bits
+\(\beta(p,q)\). To save download we want its reply to omit one
+of the four words. Any change to this term must be recoverable by
+the other two servers from their own shares. Server 1 computes
 \[
  a=p_0+p_1+q_2,\qquad b=q_0+q_1+p_2,\qquad
  A=(a\lor b,\ p_3a+q_3b).
@@ -756,12 +846,13 @@ Indeed, \(a\lor b=a+b+ab\). The mixed terms of \(ab\) are
 \(p_0q_1+p_1q_0+p_0q_0+p_1q_1+p_2q_2\). Its other terms are
 \((p_0+p_1)p_2+(q_0+q_1)q_2\). The second coordinate has mixed
 terms \(p_3q_2+q_3p_2\) and the two remaining terms are the second
-coordinates of \(K(p),K(q)\). Every extra mixed product \(p_iq_i\)
-in \(L(pq)\) belongs to one scalar encoder.
+coordinates of \(K(p),K(q)\). The key point is that every extra
+mixed product \(p_iq_i\) in \(L(pq)\) belongs to one scalar encoder.
+That encoder already supplied a sharing of the product as \(m_i\)
+and \(m_i+p_iq_i\). The two helpers can therefore cancel the
+corrections locally.
 
-\paragraph{Local cancellation.}
-For this calculation \(m\) denotes the vector of mask bits \(m_i\).
-The other two servers return
+Writing \(m\) for the vector of mask bits \(m_i\), the helpers return
 \begin{align*}
  B&=\beta(p,r)+H(p)+H(r)+K(p)+L(m)+U(u),\\
  C&=\beta(q,r)+H(q)+K(q)+L(m+pq)+U(u).
@@ -778,7 +869,7 @@ of \(p_3,q_3\). Hence \(A\) has probabilities \(1/4,3/8,3/8\) on
 the pad \(U(u)\) makes \(B\) uniform. A simulator draws \(A\) from
 this law and \(B\) independently uniformly, then sets \(C=H(w)+A+B\).
 
-\paragraph{A leftover gate.}
+\paragraph{Packing and the final gate.}
 For a single gate use the same scalar shares. Put \(h(v)=v_0v_1\)
 and \(b(v,v')=v_0v'_1+v_1v'_0\). The one-bit replies are
 \[
@@ -790,8 +881,8 @@ law, the second is independently uniform, and the third is determined
 by the output and the first two. This is the leftover gate used also
 in Section~\ref{sec:smallternary}.
 
-\paragraph{Packing.}
-Map the three first words in the displayed probability order to
+With the first coordinate as the low bit, the three possible first
+words on a pair are \(0,1,3\). Encode these, in order, as ternary
 digits \(0,1,2\). For \(m\) two-gate blocks the first server packs
 these digits into \(w_m\) bits. The helpers each concatenate \(2m\)
 bits. An optional final bit on each server is appended at the binary
@@ -799,17 +890,19 @@ high end as in Section~\ref{sec:smallternary}. After unpacking,
 replace digits by their original words and XOR the three strings.
 Independence of the blocks and deterministic packing preserve the
 privacy statements. This gives~\eqref{eq:download}. For example,
-taking the first coordinate as the low bit, the first codes
-\(0,1,2,3\) for six gates unpack to \(0,1,3,4\). Their nonzero XOR
+the first codes \(0,1,2,3\) for six gates unpack to \(0,1,3,4\).
+Their nonzero XOR
 shows why the unpacking need not be affine. All four occur with
 the two helpers zero by choosing the appropriate output.
 
 \subsection{Independent scalar sharing at higher thresholds}\label{sec:helpers}
 
-For \(s=2t+1\), call one server special and the other \(2t\) servers helpers, with
-helper set \(J\). Start each bit with the replicated sharing in
-Proposition~\ref{prop:cuts}. Write \(v_{I,i}\) for the piece of
-bit \(w_i\) indexed by the \(t\)-set \(I\), and \(v_I\) for the
+For \(s=2t+1\), designate one server to send the three-symbol
+reply. Let \(J\) be the set of the other \(2t\) servers, the
+helpers. Begin with the replicated sharing of
+Proposition~\ref{prop:cuts} (see also~\cite[Section~2.2]{FIKW}).
+Write \(v_{I,i}\) for the piece of bit \(w_i\) indexed by the
+\(t\)-set \(I\), and \(v_I\) for the
 four pieces of a two-gate block at that index. The special server
 knows the pieces for \(I\subseteq J\). Place such sets containing
 the first helper in \(\mathcal P\) and the others in \(\mathcal Q\).
@@ -842,8 +935,9 @@ three products in \(L(pq)\) to its first bit. The helpers' total is
 then \(H(w)+A\).
 
 Independently draw a uniform tuple of two-bit pads subject to zero
-sum across the helpers and add each pad to its helper's reply. A single scalar encoder in the block can supply this tuple
-using fresh fair bits. This leaves the server views private, and
+sum across the helpers and add each pad to its helper's reply.
+A single scalar encoder in the block can supply this tuple using
+fresh fair bits. This leaves the server views private, and
 given \(A\) the helper replies are uniform subject only to their
 required sum. The special reply has the earlier input-independent
 law. On an unpaired gate use the construction of
@@ -859,18 +953,17 @@ The number of uploaded pieces may grow exponentially with \(t\).
 
 \subsection{A vector encoder using fewer coins}\label{sec:block}
 
-We retain the two-coordinate construction of~\cite{PW}. It needs
-five fair coins per client for a pair of gates, compared with eight
-for two independent scalar sharings above. The cost is dependence
-between the two coordinates of the same client.
+The paired-vector construction below spends five fair coins
+per client on two gates. The independent scalar encoders above
+spend eight. The saving comes from allowing the two coordinates
+of each client's sharing to depend on one another.
 
 Here write \(uv\) for the componentwise product
 \(u\AND v\) and \(\oplus\) for binary vector addition. Identify a word
 \((u_0,u_1)\) with the integer \(u_0+2u_1\) when displaying or packing
 it. All products of words before packing are componentwise.
 
-\paragraph{Forcing one coordinate to vanish.}
-
+\paragraph{Making one coordinate vanish.}
 Start with the product \(ac\) of two independent two-bit masks. We
 want its low bit to vanish when \(c_0=a_1\), and its high bit to vanish
 when \(c_0\ne a_1\). Replacing the factor \(c_0\) in \(a_0c_0\) by
@@ -880,13 +973,15 @@ Thus set
 \[
  F(a)=(a_0a_1,0),\qquad G(c)=(0,c_1(1\oplus c_0)).
 \]
-Writing \(t=c_0\oplus a_1\) gives
+Here \(t\) temporarily denotes the selector \(c_0\oplus a_1\).
+The corrected product is
 \begin{equation}\label{eq:trit}
  T(a,c)=ac\oplus F(a)\oplus G(c)
        =\bigl(a_0t,\ c_1(1\oplus t)\bigr).
 \end{equation}
-The two coordinates cannot both equal one. The table also shows that
-each of the other three words occurs.
+The two coordinates cannot both equal one. Thus the first reply
+uses the words \(0,1,2\), already in ternary digit order. Each
+occurs, as the table shows.
 \[
 \begin{array}{c@{\quad}rrrr}
 \toprule
@@ -901,8 +996,6 @@ each of the other three words occurs.
 \]
 Each correction depends on one mask alone. This is what lets the two
 clients arrange its cancellation at the other servers.
-
-\paragraph{Sharing.}
 
 The first client draws independent uniform words \(a,u\in V_2\) and
 a uniform \(h\in\{0,1\}\), supported on the low bit. The second draws
@@ -921,18 +1014,15 @@ The clients distribute the following shares.
 \bottomrule
 \end{array}
 \]
-The input shares also allow ordinary reconstruction of each vector
-by adding its mask to its masked value.
-
-\paragraph{Privacy.}
-Server 1 receives independent uniform words. For fixed \(x\), the map
+Together the shares recover each vector by adding its mask to
+its masked value. Server 1 receives independent uniform words.
+For fixed \(x\), the map
 from \((a,u,h)\) to \(X_2\) is a bijection. The map to \(X_3\) is also
 a bijection onto the same set. Given \(b\) and \(x\), recover \(a\),
 then undo the two shifts, using that \(F(a)\) is supported on the low
 bit. The same argument uses the high bit for \(G(c)\). Independence
 of the two clients now gives the required joint law at each server.
 
-\paragraph{Replies.}
 In server order, the three unpacked replies are
 \begin{align*}
  A &= T(a,c),\\
@@ -1023,12 +1113,21 @@ splits left by our bounds, up to server order, are \((3,3,2)\) and
 \((4,2,2)\).
 \end{theorem}
 
-The order-eight minimum is over the union of the five group classes.
-Ordinary XOR attains it. For unrestricted decoding we make no claim
-of a nine-bit lower bound at length three. We derive constraints on
-the support of reply tables without bounding the size of the shares.
+The ordinary cut first limits the lengths of the two shorter
+replies. A projection bound then counts how many pairs of symbols
+those replies must offer. For two ANDs on five bits, only
+\((2,2,1)\) survives both tests. We exclude it by studying the
+support of reply tables, without limiting the sizes of the shares.
+For three ANDs the nine-bit minimum is over the union of the five
+group classes and is attained by XOR. The unrestricted case remains
+open.
 
 \subsection{Fixing shares across many inputs}
+
+Applying reverse sampling~\cite[Section~4.1]{BGILT} on both input
+axes gives a table. As in Lemma~\ref{lem:family}, privacy controls
+the law of a whole function. Here we will use the law of each
+entire row and, separately, of each entire column.
 
 \begin{lemma}[Coupled tables]\label{lem:table}
 Name the servers \(A,B,C\) in any order. One can couple executions at
@@ -1067,7 +1166,9 @@ even after permuting output labels.
 
 \subsection{The entropy bound and its limits}
 
-Take \(x=\ones\), let \(y\) be uniform, and put \(Z=x\AND y\).
+We specialize the surjective-output cut of FIKW~\cite[Lemma~3]{FIKW}
+to three servers. Take \(x=\ones\), let \(y\) be uniform, and put
+\(Z=x\AND y\).
 For any ordering \(i,j,k\), privacy and correctness give
 \begin{equation}\label{eq:cut}
  \ell=H(Z\mid M_i)\le H(M_j,M_k\mid M_i)
@@ -1087,7 +1188,9 @@ input-independent, so for every input distribution,
  \sum_{i=1}^3 H(M_i)=9/2+6+6=33/2<18 .
 \]
 In particular, the inequality \(\sum_i H(M_i)\ge 3\ell\) fails even
-with perfect privacy and zero error.
+with perfect privacy and zero error. How much more can the Shannon
+inequalities alone give? In the next proof \(t\) denotes the weight
+of a rank function, with the privacy threshold fixed at one.
 
 \begin{proposition}[Four-variable Shannon relaxation]\label{prop:lp}
 Consider the normalized, monotone, submodular set functions on
@@ -1122,10 +1225,13 @@ They do not supply two separate encoders for AND.
 
 \subsection{Counting outputs with a fixed first reply}
 
-At \(x=\ones\) the output distinguishes all \(y\)'s. For a smaller
-\(x=z\) it is constant on the set
-\(F_z=\{y\in\V:y\AND z=z\}\). We count the decoder cells needed to
-satisfy these two facts under one coupling.
+The cut uses only the number of possible outputs. The coupling
+also controls the sizes of the fibers of a reply map. Fix the
+first reply as \(y\) varies. At \(x=\ones\), a collision in the
+second reply forces distinct symbols in the third. At \(x=z\),
+each fiber of the second reply meeting \(F_z\) needs a separate
+cell labeled \(z\). Counting these fibers retains the integer
+restrictions on the two alphabets.
 
 \begin{lemma}[Projection bound]\label{lem:projection}
 If the reply alphabets of servers \(B,C\) have sizes at most \(b,c\),
@@ -1282,6 +1388,7 @@ The tests below can reject a branch before its descendants are visited.
 
 \subsection{Separating inequalities}
 
+In this argument \(t\) indexes a column of the table.
 For distinct \(i,j\in V\) and \(t\in V\) with \(i\AND t=j\AND t\),
 let \(E\) denote the event \(a(i)=a(j)\). Let \(J\) indicate that
 the cell \((a(i),b(t))\) is already double in \(u\). Write
@@ -1380,7 +1487,8 @@ Suppose that for a permutation \(P\) of \(\V\) and arbitrary functions
 The functions \(g_i\) may, for instance, unpack strings of ternary
 digits. Fix a server and let \(S\) be the set of its used mapped
 values. Our aim is to minimize \(|S|\) for this one server, leaving
-the other two alphabets unrestricted.
+the other two alphabets unrestricted. In the proof, \(s\) denotes
+the chosen factor's value at the origin of the table.
 
 \begin{proposition}\label{prop:xor}
 In~\eqref{eq:xor}, the minimum possible size of \(S\) for
@@ -1457,8 +1565,9 @@ eight bits leaves one server with at most two bits, so the set \(S\)
 of its used group elements satisfies \(|S|\le4\).
 
 Use Lemma~\ref{lem:table} to make the other two factors functions
-of \(x\) alone and \(y\) alone, respectively. Write \(z=x\AND y\),
-let \(T(x,y)\) be the short factor, and set
+of \(x\) alone and \(y\) alone, respectively. Write \(z=x\AND y\).
+Again \(s\) denotes the value of the short factor \(T\) at the
+origin. Normalize its row and column offsets by right multiplication,
 \[
  s=T(0,0),\qquad K_s=Ss^{-1},\qquad
  R_x=T(x,0)s^{-1},\qquad C_y=T(0,y)s^{-1}.
@@ -1519,8 +1628,10 @@ then keep the least representative of each resulting orbit of
 bijections \(P\) with \(P(0)=e\). Each orbit has size \(|\Aut(G)|\)
 because \(P\) is onto.
 
-For each \(P,S\) and factor position we test every required translation
-until one fails. In the first position, after transposition, a row
+One pair \(P,S\) must work for every origin \(s\in S\). The offsets
+may change with the origin. For each \(P,S\) and factor position
+we test the required translations until one fails. In the first
+position, after transposition, a row
 choice \(r\in K_s\) retains the column values \(c\in K_s\) satisfying
 \(P(x\AND y)rc\in K_s\). In the middle position, fix a conjugate
 \(Q=hPh^{-1}\) for the entire table and retain those satisfying
@@ -1558,58 +1669,59 @@ length three are exactly those listed after Lemma~\ref{lem:projection}.
 
 \section{Scope of the computation}\label{sec:verification}
 
-The proofs of Theorems~\ref{thm:upper}, \ref{thm:exact}
-and~\ref{thm:main} are independent of any computation. The finite
-exclusions in Theorem~\ref{thm:finite} use the exhaustive support
-and group tests proved sufficient for exclusion above.
-Run \texttt{python3 -I -B -W error verify.py} for all the finite
-checks. The program uses the standard library and exact integer or
-rational arithmetic.
+Theorems~\ref{thm:upper}, \ref{thm:exact} and~\ref{thm:main}
+have analytic proofs. The exhaustive steps in
+Theorem~\ref{thm:finite} exclude the last five-bit split and the
+order-eight group factorizations. The tests below distinguish
+these exclusions from finite checks of the constructions.
+Run \texttt{python3 -I -B -W error verify.py} beside the manuscript
+source. The verifier first checks its own file and the adjacent
+source against fixed digests. The finite computations use only
+standard-library integer and rational arithmetic.
 
 \paragraph{Lower bounds.}
-The program adds coefficient vectors for the three cuts
-in~\eqref{eq:cut} and checks all monotonicity and submodularity
-conditions on the rank witnesses at lengths one through three. It
-evaluates~\eqref{eq:projection} by enumerating partitions in order
-of first occurrence of each class. For the two-bit search it checks
-each separating certificate before rejection and requires every
-remaining bit assignment test to fail. For the group tests it checks
-the group laws, constructs the automorphisms, and searches the row
-and column domains. In particular the XOR minimum in
+Adding the coefficient vectors for the three cuts in~\eqref{eq:cut}
+certifies the Shannon lower bound. At lengths one through three
+all monotonicity and submodularity inequalities are checked on
+the rank witnesses. Enumerating partitions in order of first
+occurrence of each class evaluates~\eqref{eq:projection}.
+In the five-bit search every separating certificate is checked before
+rejection, and every remaining bit assignment must fail. The group
+tests verify the group laws, construct the automorphisms and search
+the row and column domains. The XOR minimum in
 Proposition~\ref{prop:xor} is checked separately from the order-eight
 exclusion.
 
-\paragraph{Fair-coin vector scheme.}
-The program enumerates all 64 one-coordinate and \(16{,}384\)
-two-coordinate executions. It compares histograms of full views
-across inputs, checks every output, and compares reply histograms
-between inputs with equal AND. It then checks the packed decoder for
-every legal first code and every pair of helper strings at lengths
-\(1,2,3,6\).
+\paragraph{Vector scheme with fair coins.}
+Direct enumeration covers all 64 one-coordinate and \(16{,}384\)
+two-coordinate executions. It checks every output, compares full
+view histograms across inputs and compares reply histograms at
+equal outputs. A separate decoder test covers every legal first
+code and every pair of helper strings at lengths \(1,2,3,6\).
 
-For six coordinates, this last decoder check has \(27\cdot64^2\)
-cases. It justifies grouping helper pairs by their XOR. For each
-input and block the program counts tapes giving each first digit
-and helper XOR. Independence makes the multiplicity of a triple of
-block events the product of the three counts. The program checks
-the output on each of the resulting \(110{,}592\) nonempty classes
-and checks that their weights sum to \(2^{30}\) separately for each
-of the \(2^{12}\) input pairs. These classes account for all
-\(2^{42}\) executions without iterating over the full tapes.
+At length six the decoder test has \(27\cdot64^2\) cases.
+It justifies grouping helper pairs by their XOR. For each input and
+block, counting tapes by first digit and helper XOR gives the weight
+of each block event. Independence makes the weight of a triple of
+events the product of the three counts. Each of the \(110{,}592\)
+nonempty classes gives the required output. Their weights sum to
+\(2^{30}\) separately for each of the \(2^{12}\) input pairs.
+Thus the check accounts for \(2^{42}\) executions without looping
+over all full tapes.
 
-\paragraph{Fair-coin scalar scheme.}
-There are \(16\) inputs and \(2^{16}\) equally likely tapes per
-input on two gates. The program checks the full views and reply laws
-on all of them, and all \(1{,}024\) executions of the leftover gate.
-It checks high-bit packing at length three. At length six the products
-of the scalar histograms account for \(2^{48}\) tapes per input,
-hence \(2^{60}\) executions. For the threshold extension it checks
-the assignments of all ordered pairs of indices for \(1\le t\le5\).
-The correctness proof for arbitrary thresholds is algebraic.
+\paragraph{Scalar scheme with fair coins.}
+All \(16\cdot2^{16}\) executions on two gates and all \(1{,}024\)
+on the final gate enter the view and reply histograms directly.
+The length-three test covers packing with the high bit. At length
+six, products of the block histograms account for \(2^{48}\) tapes
+per input and hence \(2^{60}\) executions. In the threshold extension
+the assignment test covers every ordered pair of indices for
+\(1\le t\le5\). Correctness at arbitrary thresholds follows from
+the algebraic argument of Section~\ref{sec:helpers}.
 
 \paragraph{Signed sharing.}
-The program tests full blocks with the first \(s\) field elements
-in coefficient order. For nine elements it uses
+Each full block uses the first \(s\) field elements in coefficient
+order. For nine elements the test uses
 \(\Field_3[T]/(T^2+1)\), writing \(a+3b\) for \(a+bT\) in the
 enumeration. The polynomial has no root in \(\Field_3\).
 The following counts include all nonempty coalitions of size at most
@@ -1629,26 +1741,27 @@ The following counts include all nonempty coalitions of size at most
 \end{tabular}
 \end{center}
 
-Here is why the enumeration with multiplicities is exhaustive.
-Write \(B=q^t\) for the number of masks and \(L=r(s-t)\) for the
-number of gates. For each coalition and bit position, compare the
-exact view histograms at both inputs, including the common sign
-when present. The product of these histograms gives the full view
-law since the encoders use separate tapes. For each sign and bit,
-the program enumerates all masks, applies the local multiplication,
-interpolates, and verifies a fixed data shift and a permutation of
-the mask set. It also checks the field operations and every translation
-of the mask set by a mask. Thus the sum of two independent uniform
+The reply counts are small enough for direct decoding. The number
+of tapes is much larger. To count them exactly, let \(B=q^t\) be
+the number of masks and \(L=r(s-t)\) the number of gates. For each
+coalition and bit position the two input values give identical view
+histograms, including the common sign when present. Their products
+give the full view law because the encoders use separate tapes.
+For each sign and bit the test enumerates all masks, applies the
+local multiplication and interpolates. It verifies a fixed data
+shift and a permutation of the mask set, as well as the field
+operations and every translation of the mask set by a mask.
+Thus the sum of two independent uniform
 masks has exactly \(B\) preimages per mask. By induction the sum of
 \(2L\) such masks has \(B^{2L-1}\) preimages per mask.
 
-For every input pair and sign pattern, count this multiplicity for
-each mask at the resulting data shift. Compare the resulting laws
-at equal outputs and with the simulator. Expand every distinct
-shift into all its masks, check that the resulting replies do not
-collide across these bins, and decode each reply. The checked total
-per input is \(2^L B^{2L}\). This verifies correctness, coalition
-privacy and output-only privacy without sampling.
+For each input pair and sign pattern, each mask at the resulting
+data shift receives this multiplicity. The resulting laws agree at
+equal outputs and with the simulator. Expanding each distinct shift
+into all its masks checks that no two bins give the same reply
+tuple and that every tuple decodes correctly. The total weight is
+\(2^L B^{2L}\) per input. These are exact checks of correctness,
+coalition privacy and output-only privacy for the six blocks listed.
 
 For \((3,1)\) a separate direct loop checks all \(16\cdot324\)
 executions against these laws. At length three the program tests
@@ -1660,11 +1773,14 @@ weight \(324^3\) per input. Each weight is a product of the counts
 on the three independent blocks.
 
 \paragraph{What remains open.}
-The signed construction and Theorem~\ref{thm:upper} leave a gap
-when \(s>2t\). In particular, the exact capacity at \((3,1)\) and
-the feasibility of the two unrestricted eight-bit splits at length
-three remain open here. The group restrictions concern the final
-reconstruction and cannot be imposed on arbitrary HSS schemes.
+When \(s>2t\), the bounds leave a gap. At \((3,1)\) we know
+neither the exact capacity nor the optimal cost of six gates.
+For three gates the unrestricted splits \((3,3,2)\) and \((4,2,2)\)
+both pass the necessary tests for the padded eight-bit budget.
+Whether either is feasible remains open here. The tests give no
+protocol and leave open the possibility of shorter downloads.
+The group exclusions use a factorization that arbitrary decoders
+need not admit.
 
 \appendix
 \section{One-client finite blocks}\label{app:pair}
@@ -1699,7 +1815,7 @@ coefficient is \(1\) or \(-1\) at every \(b\), so \(U\) is uniform.
 For a constant gate \(U=0\). In either case the output suffices
 to simulate the replies for this gate.
 
-\paragraph{Two and four pairs.}
+\paragraph{Blocks of two and four pairs.}
 Use two independent encoders with \(q=2\), assigning destinations
 2 and 3. Each server sends the sum of its two values. The three
 replies are \((U,U+z_0,U+z_1)\) for the two desired results and
@@ -1730,7 +1846,7 @@ histograms exactly. Combining the two layers at their recorded
 multiplicities gives \(2{,}048\) bins covering \(2^{34}\) executions,
 including all \(64\) possible transmitted triples.
 
-\section{Further restrictions on XOR and small groups}\label{app:restricted}
+\section{\texorpdfstring{F\kern0.04em u}{Fu}rther restrictions on XOR and small groups}\label{app:restricted}
 
 This appendix specifies the auxiliary finite tests in the verifier.
 Their hypotheses matter because the signed decoder escapes the XOR
@@ -1842,7 +1958,7 @@ the unique forbidden value across each incident edge, and branches
 over every remaining value at an unassigned vertex. This tests only
 the stated finite choice of periods.
 
-\subsection{Two small factors in a group of order four}
+\subsection{A pair of small factors in a group of order four}
 
 For two ANDs and a decoder factoring through a single group of order
 four, the minimum product of the three mapped alphabet sizes is
@@ -1893,54 +2009,79 @@ have a partner in each comparison. The verifier finds an empty
 domain in every tied orbit. Thus at most one factor can have size
 three. The XOR construction with sizes \(3,4,4\) attains \(48\).
 
-\section*{Author contributions}
-Qian Peng and Peiwei Wu conceived the research program, formulated the algorithmic framework and proof strategy, reviewed and revised the manuscript, and take responsibility for the content of the paper. AI assistants (Antigravity and Codex) contributed to proof exploration, verification scripting, and manuscript drafting.
+\section*{Formalization}
+A companion Lean~4 library (Lean~4.35.0 and Mathlib, independently replayed by \texttt{leanchecker}, exported with \texttt{lean4export}, and checked by stock \texttt{nanoda\_bin} using only the standard axioms \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}) formalizes all twelve numbered results of this manuscript: Theorems~\ref{thm:upper} (\texttt{HSS.upper}), \ref{thm:exact} (\texttt{HSS.exactCapacity}), \ref{thm:main} (\texttt{HSS.fairCoin}), and~\ref{thm:finite} (\texttt{HSS.smallDownloads}); Lemmas~\ref{lem:family} (\texttt{HSS.family}), \ref{lem:mask} (\texttt{HSS.maskMDS}), \ref{lem:table} (\texttt{HSS.table}), and~\ref{lem:projection} (\texttt{HSS.projection}); Propositions~\ref{prop:cuts} (\texttt{HSS.cuts}), \ref{prop:lp} (\texttt{HSS.shannonLP}), and~\ref{prop:xor} (\texttt{HSS.xorMinimum}); and Corollary~\ref{cor:dary} (\texttt{HSS.dary}).
 
-\begin{thebibliography}{9}
+In the formalization, client sharing laws are represented by discrete probability mass functions (\texttt{PMF}) over unrestricted discrete share spaces, so almost-sure correctness coincides with correctness on every supported execution, while server replies occupy fixed-length binary word spaces (finite reply alphabets). In \texttt{HSS.fairCoin}, the three-server family is quantified over all positive input lengths \(n = 2m + r > 0\) with \(r \in \{0, 1\}\), and \texttt{HSS.smallDownloads} quantifies over all finite groups of order eight (\texttt{Fintype} instances of cardinality \(8\)). Lean proves the finite exclusions using its own certificates and arguments. The Python verifier \texttt{verify.py} checks the enumerations separately. The release documentation maps the theorems to the Lean declarations and explains how to reproduce the checks.
+
+\section*{Author contributions}
+Qian Peng and Peiwei Wu conceived the research program, formulated the algorithmic framework and proof strategy, reviewed and revised the manuscript and the Lean 4 formalization scope, and take responsibility for the content of the paper. AI assistants (Antigravity and Codex) contributed to proof exploration, Lean 4 formalization, verification scripting, and manuscript drafting.
+
+\begin{thebibliography}{99}
 \bibitem{FIKW}
 Ingerid Fosli, Yuval Ishai, Victor I.~Kolobov, and Mary Wootters.
-\newblock On the download rate of homomorphic secret sharing.
+\newblock On the Download Rate of Homomorphic Secret Sharing.
 \newblock In \emph{ITCS 2022}, LIPIcs 215, article 71, 2022.
 \href{https://doi.org/10.4230/LIPIcs.ITCS.2022.71}{doi:10.4230/LIPIcs.ITCS.2022.71}.
-Full version, \href{https://arxiv.org/abs/2111.10126}{arXiv:2111.10126}.
-
-\bibitem{FKN}
-Uriel Feige, Joe Kilian, and Moni Naor.
-\newblock A minimal model for secure computation.
-\newblock In \emph{Proceedings of the 26th ACM Symposium on Theory of
-Computing}, pages 554--563, 1994. See Appendix~B.
-
-\bibitem{DPP}
-Deepesh Data, Manoj Prabhakaran, and Vinod M.~Prabhakaran.
-\newblock Communication and randomness lower bounds for secure computation.
-\newblock \emph{IEEE Transactions on Information Theory}, 2016,
-Theorem~11. Preliminary version in \emph{CRYPTO 2014}.
-
-\bibitem{ZS}
-Zhao and Sun.
-\newblock Expand-and-randomize: An algebraic approach to secure computation.
-\newblock \href{https://arxiv.org/abs/2001.00539}{arXiv:2001.00539},
-2020. See Section~4.2, Example~7 and Remark~4.
+Result numbers follow
+\href{https://arxiv.org/abs/2111.10126}{arXiv:2111.10126}.
 
 \bibitem{BW}
 Keller Blackwell and Mary Wootters.
-\newblock A characterization of optimal-rate linear homomorphic secret
-sharing schemes, and applications.
+\newblock A Characterization of Optimal-Rate Linear Homomorphic Secret
+Sharing Schemes, and Applications.
 \newblock In \emph{ITCS 2024}, LIPIcs 287, article 16, 2024.
 \href{https://doi.org/10.4230/LIPIcs.ITCS.2024.16}{doi:10.4230/LIPIcs.ITCS.2024.16}.
-\href{https://arxiv.org/abs/2311.14842}{arXiv:2311.14842}.
 
 \bibitem{BWtrade}
 Keller Blackwell and Mary Wootters.
-\newblock In \emph{5th Conference on Information-Theoretic Cryptography
-(ITC 2024)}, article 7, 2024.
+\newblock Improved Trade-Offs Between Amortization and Download Bandwidth for Linear HSS.
+\newblock In \emph{ITC 2024}, LIPIcs 304, article 7, 2024.
 \href{https://doi.org/10.4230/LIPIcs.ITC.2024.7}{doi:10.4230/LIPIcs.ITC.2024.7}.
 
-\bibitem{PW}
-Qian Peng and Peiwei Wu.
-\newblock Three-server homomorphic secret sharing of bitwise AND above
-rate \(1/3\) with zero error.
-\newblock Zenodo preprint, version 1.0.0, 2027-01-01.
-\href{https://doi.org/10.5281/zenodo.25873067}{doi:10.5281/zenodo.25873067}.
+\bibitem{JJ}
+Zhuqing Jia and Syed A.~Jafar.
+\newblock On the Capacity of Secure Distributed Batch Matrix Multiplication.
+\newblock \emph{IEEE Transactions on Information Theory},
+67(11), 7420--7437, 2021.
+\href{https://doi.org/10.1109/TIT.2021.3112952}{doi:10.1109/TIT.2021.3112952}.
+Section and result numbers follow
+\href{https://arxiv.org/abs/1908.06957}{arXiv:1908.06957}.
+
+\bibitem{ZS}
+Yizhou Zhao and Hua Sun.
+\newblock Expand-and-Randomize: An Algebraic Approach to Secure Computation.
+\newblock \emph{Entropy}, 23(11), article 1461, 2021.
+\href{https://doi.org/10.3390/e23111461}{doi:10.3390/e23111461}.
+Example and remark numbers follow
+\href{https://arxiv.org/abs/2001.00539}{arXiv:2001.00539}.
+
+\bibitem{FKN}
+Uriel Feige, Joe Kilian, and Moni Naor.
+\newblock A minimal model for secure computation (extended abstract).
+\newblock In \emph{STOC 1994}, pages 554--563, 1994.
+\href{https://doi.org/10.1145/195058.195408}{doi:10.1145/195058.195408}.
+
+\bibitem{DPP14}
+Deepesh Data, Manoj M.~Prabhakaran, and Vinod M.~Prabhakaran.
+\newblock On the Communication Complexity of Secure Computation.
+\newblock In \emph{Advances in Cryptology -- CRYPTO 2014},
+LNCS 8617, pages 199--216, 2014.
+\href{https://doi.org/10.1007/978-3-662-44381-1_12}{doi:10.1007/978-3-662-44381-1\_12}.
+
+\bibitem{DPP16}
+Deepesh Data, Vinod M.~Prabhakaran, and Manoj M.~Prabhakaran.
+\newblock Communication and Randomness Lower Bounds for Secure Computation.
+\newblock \emph{IEEE Transactions on Information Theory},
+62(7), 3901--3929, 2016.
+\href{https://doi.org/10.1109/TIT.2016.2568207}{doi:10.1109/TIT.2016.2568207}.
+See Remark~1 and Theorem~11 in
+\href{https://arxiv.org/abs/1512.07735}{arXiv:1512.07735}.
+
+\bibitem{BGILT}
+Elette Boyle, Niv Gilboa, Yuval Ishai, Huijia Lin, and Stefano Tessaro.
+\newblock Foundations of Homomorphic Secret Sharing.
+\newblock In \emph{ITCS 2018}, LIPIcs 94, article 21, 2018.
+\href{https://doi.org/10.4230/LIPIcs.ITCS.2018.21}{doi:10.4230/LIPIcs.ITCS.2018.21}.
 \end{thebibliography}
 \end{document}
